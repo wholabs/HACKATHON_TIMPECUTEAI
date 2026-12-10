@@ -1,0 +1,165 @@
+import { z } from "zod";
+import { getPrisma } from "@/lib/prisma";
+import {
+  decodeTokenEncryptionKey,
+  decryptToken,
+  encryptToken,
+  getTokenExpiry,
+} from "./crypto";
+
+const envSchema = z.object({
+  appId: z.string().trim().min(1),
+  secretKey: z.string().trim().min(1),
+  apiBaseUrl: z.string().url(),
+  tokenEncryptionKey: z.string().min(1),
+});
+
+const loginResponseSchema = z.object({
+  token: z.string().min(1),
+  expired_at: z.string().min(1),
+});
+
+const jsonSchema = z.json();
+
+function getConfig() {
+  const parsed = envSchema.safeParse({
+    appId: process.env.MAGMA_APP_ID,
+    secretKey: process.env.MAGMA_SECRET_KEY,
+    apiBaseUrl:
+      process.env.MAGMA_API_BASE_URL ?? "https://vsi.esdm.go.id/data",
+    tokenEncryptionKey: process.env.MAGMA_TOKEN_ENCRYPTION_KEY,
+  });
+
+  if (!parsed.success) {
+    throw new Error(
+      "MAGMA_APP_ID, MAGMA_SECRET_KEY, MAGMA_API_BASE_URL, dan MAGMA_TOKEN_ENCRYPTION_KEY harus dikonfigurasi di environment server.",
+    );
+  }
+
+  return {
+    ...parsed.data,
+    key: decodeTokenEncryptionKey(parsed.data.tokenEncryptionKey),
+  };
+}
+
+async function requestNewToken(
+  appId: string,
+  secretKey: string,
+  apiBaseUrl: string,
+) {
+  const query = new URLSearchParams({
+    app_id: appId,
+    secret_key: secretKey,
+  });
+  const response = await fetch(
+    `${apiBaseUrl.replace(/\/+$/, "")}/api/login/stakeholder?${query}`,
+    {
+      method: "POST",
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+
+  if (response.status === 401 || response.status === 403) {
+    throw new Error("Login MAGMA ditolak. Periksa kredensial dan masa aktifnya.");
+  }
+  if (response.status === 429) {
+    const retryAfter = response.headers.get("Retry-After");
+    throw new Error(
+      `Batas login MAGMA tercapai${retryAfter ? `; coba lagi dalam ${retryAfter} detik` : ""}.`,
+    );
+  }
+  if (!response.ok) {
+    throw new Error(`Login MAGMA gagal (HTTP ${response.status}).`);
+  }
+
+  const parsed = loginResponseSchema.safeParse(await response.json());
+  if (!parsed.success) {
+    throw new Error("Respons login MAGMA tidak sesuai kontrak dokumentasi.");
+  }
+
+  return {
+    token: parsed.data.token,
+    expiresAt: getTokenExpiry(parsed.data.expired_at),
+  };
+}
+
+export async function getMagmaAccessToken() {
+  const config = getConfig();
+  const prisma = getPrisma();
+
+  await prisma.magmaAuthToken.upsert({
+    where: { id: 1 },
+    create: { id: 1 },
+    update: {},
+  });
+
+  return prisma.$transaction(
+    async (transaction) => {
+      await transaction.$queryRaw`SELECT "id" FROM "MagmaAuthToken" WHERE "id" = 1 FOR UPDATE`;
+      const cached = await transaction.magmaAuthToken.findUniqueOrThrow({
+        where: { id: 1 },
+      });
+
+      if (
+        cached.ciphertext &&
+        cached.nonce &&
+        cached.authTag &&
+        cached.expiresAt &&
+        cached.expiresAt.getTime() > Date.now() + 60_000
+      ) {
+        return decryptToken(
+          cached.ciphertext,
+          cached.nonce,
+          cached.authTag,
+          config.key,
+        );
+      }
+
+      const fresh = await requestNewToken(
+        config.appId,
+        config.secretKey,
+        config.apiBaseUrl,
+      );
+      const encrypted = encryptToken(fresh.token, config.key);
+
+      await transaction.magmaAuthToken.update({
+        where: { id: 1 },
+        data: {
+          ...encrypted,
+          expiresAt: fresh.expiresAt,
+          lastLoginAt: new Date(),
+        },
+      });
+
+      return fresh.token;
+    },
+    { maxWait: 10_000, timeout: 25_000 },
+  );
+}
+
+export async function fetchMagmaJson(path: string, token: string) {
+  const { apiBaseUrl } = getConfig();
+  const response = await fetch(
+    `${apiBaseUrl.replace(/\/+$/, "")}${path}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(`MAGMA membalas HTTP ${response.status} untuk ${path}.`);
+  }
+
+  const parsed = jsonSchema.safeParse(await response.json());
+  if (!parsed.success) {
+    throw new Error(`Respons MAGMA untuk ${path} bukan JSON yang valid.`);
+  }
+
+  return parsed.data;
+}

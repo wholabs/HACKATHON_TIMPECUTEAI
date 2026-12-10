@@ -1,0 +1,518 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [postgis]
+}
+
+enum MagmaSyncStatus {
+  RUNNING
+  SUCCESS
+  PARTIAL
+  FAILED
+}
+
+enum UserRole {
+  CITIZEN
+  AGENCY
+}
+
+enum HazardZoneStatus {
+  DRAFT
+  ACTIVE
+  RETIRED
+}
+
+enum EvacuationSiteStatus {
+  OPEN
+  FULL
+  CLOSED
+}
+
+enum SafetyStatus {
+  SAFE
+  NEEDS_ASSISTANCE
+}
+
+enum ReportStatus {
+  SUBMITTED
+  VERIFIED
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+enum ReportType {
+  EMERGENCY
+  CONDITION
+  AID_REQUEST
+}
+
+enum AlertStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+
+enum AlertLevel {
+  INFO
+  WATCH
+  WARNING
+  EVACUATE
+}
+
+enum AidNeedStatus {
+  OPEN
+  APPROVED
+  PARTIALLY_FULFILLED
+  FULFILLED
+  REJECTED
+}
+
+enum AidPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum DistributionStatus {
+  PREPARING
+  DISPATCHED
+  DELIVERED
+  RECEIVED
+  CANCELLED
+}
+
+enum RecoveryStatus {
+  PLANNED
+  IN_PROGRESS
+  BLOCKED
+  COMPLETED
+}
+
+enum RecoveryType {
+  REHABILITATION
+  RECONSTRUCTION
+  PSYCHOSOCIAL
+  EDUCATION
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+  READ
+}
+
+enum PushPlatform {
+  WEB
+  ANDROID
+  IOS
+}
+
+model MagmaAuthToken {
+  id          Int       @id @default(1)
+  ciphertext  String?
+  nonce       String?
+  authTag     String?
+  expiresAt   DateTime?
+  lastLoginAt DateTime?
+  updatedAt   DateTime  @updatedAt
+}
+
+model MagmaResource {
+  endpoint        String
+  resourceKey     String    @default("snapshot")
+  payload         Json
+  contentHash     String
+  sourceUpdatedAt DateTime?
+  lastFetchedAt   DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@id([endpoint, resourceKey])
+  @@index([lastFetchedAt])
+}
+
+model MagmaResourceVersion {
+  id           String   @id @default(uuid())
+  endpoint     String
+  resourceKey  String   @default("snapshot")
+  previousHash String?
+  contentHash  String
+  payload      Json
+  observedAt   DateTime @default(now())
+
+  @@index([endpoint, resourceKey, observedAt])
+}
+
+model MagmaSyncState {
+  endpoint        String          @id
+  status          MagmaSyncStatus @default(FAILED)
+  lastAttemptAt   DateTime?
+  lastSuccessAt   DateTime?
+  lastError       String?
+  lastPayloadHash String?
+  updatedAt       DateTime        @updatedAt
+}
+
+model MagmaSyncRun {
+  id          String          @id @default(uuid())
+  status      MagmaSyncStatus @default(RUNNING)
+  startedAt   DateTime        @default(now())
+  completedAt DateTime?
+  results     Json?
+  error       String?
+
+  @@index([startedAt])
+}
+
+model MagmaSyncLock {
+  id        Int      @id @default(1)
+  owner     String?
+  expiresAt DateTime @default(now())
+}
+
+model NotificationSyncLock {
+  id        Int      @id @default(1)
+  owner     String?
+  expiresAt DateTime @default(now())
+}
+
+model User {
+  id                     String               @id @default(uuid())
+  email                  String               @unique
+  name                   String
+  passwordHash           String
+  role                   UserRole             @default(CITIZEN)
+  isActive               Boolean              @default(true)
+  phone                  String?
+  latitude               Float?
+  longitude              Float?
+  districtCode           String?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+  sessions               Session[]
+  createdHazardZones     HazardZone[]         @relation("ZoneCreator")
+  verifiedHazardZones    HazardZone[]         @relation("ZoneVerifier")
+  createdEvacuationSites EvacuationPoint[]    @relation("EvacuationCreator")
+  evacuationStays        EvacuationStay[]
+  safetyConfirmations    SafetyConfirmation[]
+  reports                CitizenReport[]      @relation("ReportAuthor")
+  verifiedReports        CitizenReport[]      @relation("ReportVerifier")
+  createdAidNeeds        AidNeed[]            @relation("AidNeedCreator")
+  createdAlerts          Alert[]              @relation("AlertCreator")
+  alertRecipients        AlertRecipient[]
+  notifications          Notification[]
+  pushSubscriptions      PushSubscription[]
+  createdDistributions   AidDistribution[]    @relation("AidDistributionCreator")
+  recipientDistributions AidDistribution[]    @relation("DistributionRecipient")
+  recoveryProjects       RecoveryProject[]
+  educationArticles      EducationArticle[]
+  auditLogs              AuditLog[]
+
+  @@index([role, createdAt])
+  @@index([districtCode])
+}
+
+model Session {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+model AuthRateLimit {
+  emailHash       String   @id
+  attempts        Int      @default(0)
+  windowStartedAt DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([windowStartedAt])
+}
+
+model Volcano {
+  code           String   @id
+  name           String
+  region         String?
+  latitude       Float?
+  longitude      Float?
+  activityStatus String?
+  sourcePayload  Json
+  sourceEndpoint String
+  lastFetchedAt  DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([name])
+  @@index([activityStatus])
+}
+
+model HazardZone {
+  id              String           @id @default(uuid())
+  name            String
+  volcanoCode     String
+  geometryGeoJson Json
+  sourceAuthority String
+  sourceTitle     String
+  sourceUrl       String
+  sourceIssuedAt  DateTime?
+  sourceExpiresAt DateTime?
+  status          HazardZoneStatus @default(DRAFT)
+  createdById     String
+  createdBy       User             @relation("ZoneCreator", fields: [createdById], references: [id])
+  verifiedById    String?
+  verifiedBy      User?            @relation("ZoneVerifier", fields: [verifiedById], references: [id])
+  verifiedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([volcanoCode, status])
+  @@index([status, sourceExpiresAt])
+}
+
+model EvacuationPoint {
+  id          String               @id @default(uuid())
+  name        String
+  address     String
+  latitude    Float
+  longitude   Float
+  capacity    Int
+  status      EvacuationSiteStatus @default(OPEN)
+  contact     String?
+  notes       String?
+  createdById String
+  createdBy   User                 @relation("EvacuationCreator", fields: [createdById], references: [id])
+  stays       EvacuationStay[]
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@index([status])
+}
+
+model EvacuationStay {
+  id           String          @id @default(uuid())
+  userId       String
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pointId      String
+  point        EvacuationPoint @relation(fields: [pointId], references: [id], onDelete: Cascade)
+  persons      Int             @default(1)
+  checkedInAt  DateTime        @default(now())
+  checkedOutAt DateTime?
+
+  @@index([userId, checkedOutAt])
+  @@index([pointId, checkedOutAt])
+}
+
+model SafetyConfirmation {
+  id        String       @id @default(uuid())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    SafetyStatus
+  note      String?      @db.VarChar(500)
+  latitude  Float?
+  longitude Float?
+  createdAt DateTime     @default(now())
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model CitizenReport {
+  id             String       @id @default(uuid())
+  authorId       String
+  author         User         @relation("ReportAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  verifiedById   String?
+  verifiedBy     User?        @relation("ReportVerifier", fields: [verifiedById], references: [id])
+  type           ReportType
+  status         ReportStatus @default(SUBMITTED)
+  title          String
+  description    String       @db.Text
+  latitude       Float?
+  longitude      Float?
+  mediaUrls      String[]     @default([])
+  volcanoCode    String?
+  resolutionNote String?      @db.Text
+  aidNeed        AidNeed?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([authorId, createdAt])
+  @@index([status, type, createdAt])
+  @@index([volcanoCode])
+}
+
+model Alert {
+  id                     String           @id @default(uuid())
+  volcanoCode            String
+  sourceEndpoint         String
+  sourceHash             String
+  officialSourceUrl      String
+  officialRecommendation String           @db.Text
+  title                  String
+  body                   String           @db.Text
+  level                  AlertLevel       @default(INFO)
+  status                 AlertStatus      @default(DRAFT)
+  createdById            String
+  createdBy              User             @relation("AlertCreator", fields: [createdById], references: [id])
+  activatedAt            DateTime?
+  closedAt               DateTime?
+  recipients             AlertRecipient[]
+  notifications          Notification[]
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+
+  @@unique([sourceEndpoint, sourceHash, volcanoCode])
+  @@index([volcanoCode, status, activatedAt])
+  @@index([status, createdAt])
+}
+
+model AlertRecipient {
+  id        String   @id @default(uuid())
+  alertId   String
+  alert     Alert    @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([alertId, userId])
+  @@index([userId, createdAt])
+}
+
+model Notification {
+  id               String             @id @default(uuid())
+  userId           String
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  alertId          String?
+  alert            Alert?             @relation(fields: [alertId], references: [id], onDelete: SetNull)
+  title            String
+  body             String             @db.Text
+  status           NotificationStatus @default(PENDING)
+  deliveryAttempts Int                @default(0)
+  deliveryError    String?
+  nextAttemptAt    DateTime?
+  sentAt           DateTime?
+  readAt           DateTime?
+  createdAt        DateTime           @default(now())
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model PushSubscription {
+  id        String       @id @default(uuid())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String       @unique
+  platform  PushPlatform @default(WEB)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([userId])
+}
+
+model AidNeed {
+  id            String            @id @default(uuid())
+  reportId      String?           @unique
+  report        CitizenReport?    @relation(fields: [reportId], references: [id], onDelete: SetNull)
+  item          String
+  description   String?           @db.Text
+  quantity      Int
+  allocated     Int               @default(0)
+  fulfilled     Int               @default(0)
+  unit          String
+  priority      AidPriority       @default(MEDIUM)
+  status        AidNeedStatus     @default(OPEN)
+  district      String?
+  latitude      Float?
+  longitude     Float?
+  createdById   String
+  createdBy     User              @relation("AidNeedCreator", fields: [createdById], references: [id])
+  distributions AidDistribution[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([status, priority, createdAt])
+  @@index([district])
+}
+
+model AidDistribution {
+  id              String             @id @default(uuid())
+  needId          String
+  need            AidNeed            @relation(fields: [needId], references: [id], onDelete: Cascade)
+  quantity        Int
+  status          DistributionStatus @default(PREPARING)
+  recipient       String?
+  recipientUserId String?
+  recipientUser   User?              @relation("DistributionRecipient", fields: [recipientUserId], references: [id], onDelete: SetNull)
+  createdById     String
+  createdBy       User               @relation("AidDistributionCreator", fields: [createdById], references: [id])
+  dispatchedAt    DateTime?
+  receivedAt      DateTime?
+  receiptNote     String?            @db.Text
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([needId, status])
+  @@index([status, createdAt])
+}
+
+model RecoveryProject {
+  id          String         @id @default(uuid())
+  title       String
+  description String         @db.Text
+  type        RecoveryType
+  status      RecoveryStatus @default(PLANNED)
+  progress    Int            @default(0)
+  district    String?
+  latitude    Float?
+  longitude   Float?
+  startsAt    DateTime?
+  targetAt    DateTime?
+  completedAt DateTime?
+  createdById String
+  createdBy   User           @relation(fields: [createdById], references: [id])
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([status, type])
+  @@index([district])
+}
+
+model EducationArticle {
+  id          String    @id @default(uuid())
+  title       String
+  category    String
+  content     String    @db.Text
+  sourceUrl   String?
+  published   Boolean   @default(false)
+  publishedAt DateTime?
+  createdById String
+  createdBy   User      @relation(fields: [createdById], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([published, category, publishedAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([entity, entityId, createdAt])
+}

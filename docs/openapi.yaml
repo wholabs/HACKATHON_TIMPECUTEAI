@@ -1,0 +1,323 @@
+openapi: 3.1.0
+info:
+  title: KENTONG Backend API
+  version: 1.0.0
+  description: >-
+    API backend manajemen kebencanaan. Detail payload dan role tiap route
+    tercantum di docs/API.md. Zona risiko hanya berasal dari geometri resmi
+    terverifikasi; data MAGMA dilayani dari snapshot backend.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+tags:
+  - name: Authentication
+  - name: MAGMA
+  - name: Monitoring
+  - name: Evacuation
+  - name: Alerts
+  - name: Reports
+  - name: Relief
+  - name: Recovery
+  - name: Notifications
+  - name: AI
+paths:
+  /auth/register:
+    post:
+      tags: [Authentication]
+      security: []
+      summary: Register citizen or invited agency
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 100 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 12, maxLength: 72 }
+                role: { type: string, enum: [CITIZEN, AGENCY], default: CITIZEN }
+                agencyInviteCode: { type: string }
+                phone: { type: string }
+                latitude: { type: number, minimum: -90, maximum: 90 }
+                longitude: { type: number, minimum: -180, maximum: 180 }
+                locationConsent: { type: boolean, default: false }
+                districtCode: { type: string }
+      responses:
+        "201": { description: Account created; sets HttpOnly session cookie }
+        "403": { description: Agency invite code is invalid }
+        "409": { description: Email is already registered }
+  /auth/login:
+    post:
+      tags: [Authentication]
+      security: []
+      summary: Create a session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        "200": { description: Authenticated; sets HttpOnly session cookie }
+        "401": { description: Invalid credentials }
+        "429": { description: Login rate limit exceeded }
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      responses:
+        "200": { description: Session revoked }
+  /auth/me:
+    get:
+      tags: [Authentication]
+      responses:
+        "200": { description: Current user }
+        "401": { description: Authentication required }
+  /magma/resources:
+    get:
+      tags: [MAGMA]
+      security: []
+      summary: List cached resources or fetch a known MAGMA snapshot
+      parameters:
+        - in: query
+          name: endpoint
+          schema: { type: string }
+      responses:
+        "200": { description: Cached snapshot and source fetch time }
+        "404": { description: Snapshot not synchronized }
+  /magma/changes:
+    get:
+      tags: [MAGMA]
+      security: []
+      summary: List MAGMA snapshot revisions
+      parameters:
+        - in: query
+          name: endpoint
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200": { description: Snapshot version history }
+  /volcanoes:
+    get:
+      tags: [Monitoring]
+      security: []
+      summary: List materialized MAGMA volcanoes
+      responses:
+        "200": { description: Current volcano master records }
+  /agency/summary:
+    get:
+      tags: [Monitoring]
+      summary: Get agency monitoring counts and MAGMA sync state
+      responses:
+        "200": { description: Monitoring dashboard summary }
+        "403": { description: Agency role required }
+  /agency/aid-coverage:
+    get:
+      tags: [Relief]
+      summary: Get aid fulfillment totals grouped by district
+      responses:
+        "200": { description: Requested, allocated, fulfilled, and remaining amounts }
+        "403": { description: Agency role required }
+  /hazard-zones:
+    get:
+      tags: [Alerts]
+      security: []
+      summary: List active, non-expired verified official zones
+      responses:
+        "200": { description: Official hazard zones }
+    post:
+      tags: [Alerts]
+      summary: Add an official zone as draft
+      responses:
+        "201": { description: Draft created }
+        "403": { description: Agency role required }
+        "422": { description: Official source or volcano invalid }
+  /hazard-zones/{id}/verify:
+    post:
+      tags: [Alerts]
+      summary: Validate geometry and activate an official zone
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Zone verified and activated }
+        "422": { description: Geometry invalid or source expired }
+  /evacuation-points:
+    get:
+      tags: [Evacuation]
+      security: []
+      summary: List open evacuation sites and capacity
+      responses:
+        "200": { description: Sites with occupancy and available capacity }
+    post:
+      tags: [Evacuation]
+      summary: Create evacuation site
+      responses:
+        "201": { description: Site created }
+  /evacuation-points/{id}/check-in:
+    post:
+      tags: [Evacuation]
+      summary: Register citizen arrival without exceeding capacity
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "201": { description: Check-in created }
+        "409": { description: Capacity unavailable or already checked in }
+  /safety-confirmations:
+    post:
+      tags: [Evacuation]
+      summary: Submit safety confirmation
+      responses:
+        "201": { description: Confirmation recorded }
+  /reports:
+    get:
+      tags: [Reports]
+      summary: List own reports (citizen) or all reports (agency)
+      responses:
+        "200": { description: Citizen reports }
+    post:
+      tags: [Reports]
+      summary: Submit emergency, condition, or aid request report
+      responses:
+        "201": { description: Report submitted }
+  /reports/{id}/aid-need:
+    post:
+      tags: [Relief]
+      summary: Convert a verified aid request report to tracked aid need
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "201": { description: Aid need created and linked to source report }
+        "409": { description: Report is not verified or already converted }
+  /alerts:
+    get:
+      tags: [Alerts]
+      security: []
+      summary: List active alerts
+      responses:
+        "200": { description: Official-source alerts }
+    post:
+      tags: [Alerts]
+      summary: Create draft alert tied to a recent MAGMA snapshot
+      responses:
+        "201": { description: Draft alert created }
+        "422": { description: MAGMA source is missing, stale, or invalid }
+  /alerts/{id}/activate:
+    post:
+      tags: [Alerts]
+      summary: Activate an alert and enqueue notifications for verified zone
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Alert activated }
+        "409": { description: No active verified zone }
+  /aid-needs:
+    get:
+      tags: [Relief]
+      security: []
+      summary: List public open aid needs
+      responses:
+        "200": { description: Aid needs }
+    post:
+      tags: [Relief]
+      summary: Create aid need
+      responses:
+        "201": { description: Aid need created }
+  /aid-distributions:
+    get:
+      tags: [Relief]
+      summary: List distributions for current recipient or agency
+      responses:
+        "200": { description: Aid distributions }
+    post:
+      tags: [Relief]
+      summary: Allocate a distribution against unallocated need
+      responses:
+        "201": { description: Distribution created }
+        "409": { description: Allocation exceeds remaining need }
+  /recovery-projects:
+    get:
+      tags: [Recovery]
+      security: []
+      summary: List recovery programs
+      responses:
+        "200": { description: Recovery projects }
+    post:
+      tags: [Recovery]
+      summary: Create recovery program
+      responses:
+        "201": { description: Recovery project created }
+  /education:
+    get:
+      tags: [Recovery]
+      security: []
+      summary: List published disaster education
+      responses:
+        "200": { description: Published articles }
+    post:
+      tags: [Recovery]
+      summary: Create education article
+      responses:
+        "201": { description: Article created }
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: List current user's notification history
+      responses:
+        "200": { description: Notification history }
+  /push-subscriptions/config:
+    get:
+      tags: [Notifications]
+      security: []
+      summary: Get public Firebase Web SDK configuration and web registration key
+      responses:
+        "200": { description: Public Firebase web configuration }
+        "503": { description: Firebase Web configuration is incomplete }
+  /push-subscriptions:
+    post:
+      tags: [Notifications]
+      summary: Register an FCM registration token for a platform
+      responses:
+        "201": { description: Subscription saved }
+    delete:
+      tags: [Notifications]
+      summary: Remove the current user's FCM registration token
+      responses:
+        "200": { description: Subscription removed }
+  /ai/chat:
+    post:
+      tags: [AI]
+      summary: Ask a question grounded in cached official and internal context
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question, externalProcessingConsent]
+              properties:
+                question: { type: string, minLength: 5, maxLength: 2000 }
+                externalProcessingConsent: { type: boolean, const: true }
+      responses:
+        "200": { description: Answer with source timestamps and official guidance disclaimer }
+        "422": { description: Personal-data pattern detected }
+        "503": { description: AI provider or MAGMA context unavailable }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: kentong_session
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
