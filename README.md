@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # KENTONG
 
 Backend KENTONG mengintegrasikan snapshot MAGMA Open API v2 dengan monitoring,
@@ -86,3 +87,6 @@ Lalu buka [http://localhost:3000](http://localhost:3000). Endpoint REST tersedia
 di `/api/v1`; database PostgreSQL/PostGIS, kredensial MAGMA yang masih berlaku,
 kode undangan instansi, dan konfigurasi provider terkait diperlukan
 sebelum fitur backend operasional dapat digunakan.
+=======
+# HACKATHON_TIMPECUTEAI
+>>>>>>> 3f822b844936615a5756534d9e94fbc49ff5bd50
