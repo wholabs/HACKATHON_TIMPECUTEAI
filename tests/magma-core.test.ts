@@ -8,6 +8,13 @@ import {
   getTokenExpiry,
 } from "../lib/magma/crypto";
 import { hashJson } from "../lib/magma/json";
+import { buildVolcanoMonitoringCards } from "../lib/magma/monitoring";
+import {
+  normalizeVolcanoActivityStatus,
+  volcanoActivityStatusFromRecord,
+  volcanoCoordinateFromRecord,
+  volcanoNameFromRecord,
+} from "../lib/magma/volcano";
 
 test("encrypted MAGMA token decrypts and rejects tampering", () => {
   const key = randomBytes(32);
@@ -60,4 +67,124 @@ test("JSON content hash ignores object key order but detects changes", () => {
     hashJson({ volcano: "ABC", level: 1 }),
     hashJson({ volcano: "ABC", level: 2 }),
   );
+});
+
+test("MAGMA volcano status codes map to their official activity levels", () => {
+  assert.equal(normalizeVolcanoActivityStatus(1), "Level I (Normal)");
+  assert.equal(normalizeVolcanoActivityStatus("2"), "Level II (Waspada)");
+  assert.equal(normalizeVolcanoActivityStatus(3), "Level III (Siaga)");
+  assert.equal(normalizeVolcanoActivityStatus(4), "Level IV (Awas)");
+  assert.equal(normalizeVolcanoActivityStatus("Level I (Normal)"), "Level I (Normal)");
+  assert.equal(normalizeVolcanoActivityStatus(5), null);
+  assert.equal(normalizeVolcanoActivityStatus(null), null);
+  assert.equal(
+    volcanoActivityStatusFromRecord({ ga_status: 2 }),
+    "Level II (Waspada)",
+  );
+  assert.equal(
+    volcanoActivityStatusFromRecord({ status: "Level III (Siaga)" }),
+    "Level III (Siaga)",
+  );
+  assert.equal(
+    volcanoNameFromRecord({ ga_nama_gapi: " Agung " }),
+    "Agung",
+  );
+  assert.equal(
+    volcanoCoordinateFromRecord(
+      { ga_lat_gapi: "-8.342" },
+      "ga_lat_gapi",
+    ),
+    -8.342,
+  );
+});
+
+test("MAGMA monitoring cards use cached reports in the Figma display order", () => {
+  const currentPayload = [
+    {
+      gunung_api: {
+        code: "SMR",
+        nama: "Semeru",
+        status: 3,
+        deskripsi:
+          "Terletak di Kab/Kota Malang, Lumajang, Jawa Timur dengan posisi geografis.",
+        elevation: 3676,
+      },
+      laporan_terakhir: {
+        tanggal: "2026-12-11",
+        visual: { deskripsi: "Asap kawah tidak teramati." },
+        gempa: { deskripsi: ["29 kali gempa erupsi."] },
+      },
+    },
+    {
+      gunung_api: {
+        code: "LWK",
+        nama: "Lewotobi Laki-laki",
+        status: 2,
+        deskripsi:
+          "Terletak di Kab/Kota Larantuka, Nusa Tenggara Timur dengan posisi geografis.",
+        elevation: 1584,
+      },
+      laporan_terakhir: {
+        tanggal: "2026-12-10",
+        visual: { deskripsi: "Asap kawah putih teramati." },
+        gempa: { deskripsi: ["12 kali gempa tektonik jauh."] },
+      },
+    },
+    {
+      gunung_api: {
+        code: "MER",
+        nama: "Merapi",
+        status: 3,
+        deskripsi:
+          "Terletak di Kab/Kota Boyolali, Daerah Istimewa Yogyakarta dan Jawa Tengah dengan posisi geografis.",
+        elevation: 2968,
+      },
+      laporan_terakhir: {
+        tanggal: "2026-12-11",
+        visual: { deskripsi: "Asap kawah nihil." },
+        gempa: { deskripsi: ["18 kali gempa guguran."] },
+      },
+    },
+  ];
+  const previousPayload = [
+    {
+      gunung_api: { code: "MER", nama: "Merapi", status: 2 },
+    },
+  ];
+  const cards = buildVolcanoMonitoringCards(
+    currentPayload,
+    {
+      latest: [
+        {
+          daftar_gunungapi: [
+            { name: "Merapi", date: "2026-12-11" },
+            { name: "Semeru", date: "2026-12-11" },
+            { name: "Lewotobi Laki-laki", date: "2026-12-10" },
+          ],
+        },
+      ],
+    },
+    {
+      data: {
+        code_ga: "SMR",
+        deskripsi: { visual: "Kolom abu teramati 600 m." },
+        local_date: "2026-12-11",
+        local_time: "19:30",
+        time_zone: "WIB",
+      },
+    },
+    previousPayload,
+  );
+
+  assert.deepEqual(
+    cards.map(({ name }) => name),
+    ["Merapi", "Semeru", "Lewotobi Laki-laki"],
+  );
+  assert.equal(cards[0].location, "DI Yogyakarta & Jawa Tengah");
+  assert.equal(cards[0].activityStatus, "Level III (Siaga)");
+  assert.equal(cards[0].statusHistory, "Waspada → Siaga");
+  assert.equal(cards[1].observation, "Kolom abu teramati 600 m.");
+  assert.equal(cards[1].reportTime, "19:30");
+  assert.equal(cards[2].activityStatus, "Level II (Waspada)");
+  assert.equal(cards[2].reportDate, "2026-12-10");
 });

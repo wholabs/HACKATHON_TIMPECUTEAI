@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AgencyBottomNav, type AgencyNavKey } from "./agency-bottom-nav";
 import { Icon } from "./icons";
@@ -108,6 +109,21 @@ type SafetyConfirmation = {
   createdAt: string;
 };
 
+type VolcanoMonitoring = {
+  code: string;
+  name: string;
+  location: string | null;
+  elevation: number | null;
+  level: number | null;
+  activityStatus: string | null;
+  observation: string | null;
+  seismicSummary: string | null;
+  reportDate: string | null;
+  reportTime: string | null;
+  reportTimeZone: string | null;
+  statusHistory: string | null;
+};
+
 type FeatureData = Record<string, unknown>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -192,6 +208,46 @@ function formatRelativeTime(value?: string | null) {
   }).format(date);
 }
 
+function formatWibTime(value?: string | null) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const parts = new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Jakarta",
+  }).formatToParts(date);
+  const hour = parts.find((part) => part.type === "hour")?.value;
+  const minute = parts.find((part) => part.type === "minute")?.value;
+  return hour && minute ? `${hour}.${minute}` : null;
+}
+
+function formatReportDate(value?: string | null) {
+  if (!value) return "Belum tersedia";
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return "Belum tersedia";
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
+function formatActivityStatus(value: string | null) {
+  return value?.replace(/\s+\(([^)]+)\)/, " • $1") ?? "Status belum tersedia";
+}
+
+function activityBadgeClass(level: number | null) {
+  if (level === 1) return "bg-[#DCFCE7] text-[#166534]";
+  if (level === 2) return "bg-[#FFF3C4] text-[#172033]";
+  if (level === 3) return "bg-[#FFEDD5] text-[#9A3412]";
+  if (level === 4) return "bg-[#FEE2E2] text-[#DC2626]";
+  return "bg-[#F1F5F9] text-[#627188]";
+}
+
 function LoadingState() {
   return (
     <p className="rounded-[16px] bg-white px-4 py-3 text-[13px] text-[#627188]">
@@ -236,6 +292,8 @@ function AgencyPageShell({
   title,
   onBack,
   onRefresh,
+  backIcon,
+  refreshIcon,
   active,
   onNavigate,
   children,
@@ -243,6 +301,8 @@ function AgencyPageShell({
   title: string;
   onBack: () => void;
   onRefresh?: () => void;
+  backIcon?: ReactNode;
+  refreshIcon?: ReactNode;
   active: AgencyNavKey;
   onNavigate: (key: AgencyNavKey) => void;
   children: ReactNode;
@@ -256,7 +316,7 @@ function AgencyPageShell({
           onClick={onBack}
           type="button"
         >
-          <Icon name="arrow-left" size={22} />
+          {backIcon ?? <Icon name="arrow-left" size={22} />}
         </button>
         <h1 className="text-[17px] font-bold tracking-[-0.1px] text-white">
           {title}
@@ -268,7 +328,7 @@ function AgencyPageShell({
             onClick={onRefresh}
             type="button"
           >
-            <Icon name="refresh" size={20} />
+            {refreshIcon ?? <Icon name="refresh" size={20} />}
           </button>
         ) : (
           <span className="size-10" />
@@ -464,20 +524,62 @@ function MonitoringScreen({
   const dashboard = useApiData<{
     data?: Record<string, unknown>;
     syncStatus?: string;
+    lastSyncedAt?: string | null;
     latestRunError?: string | null;
     stale?: boolean;
   }>("/api/dashboard");
-  const volcanoes = useApiData<{ volcanoes: Array<{ code: string; name: string; activityStatus?: string | null }> }>(
-    "/api/v1/volcanoes",
+  const volcanoes = useApiData<{ volcanoes: VolcanoMonitoring[] }>(
+    "/api/v1/volcanoes/monitoring",
   );
+  const syncStatus = dashboard.data?.syncStatus;
+  const syncIsSuccessful = syncStatus === "SUCCESS";
+  const cacheIsFresh = syncIsSuccessful && !dashboard.data?.stale;
+  const syncIsFailed = syncStatus === "FAILED";
+  const syncTime = formatWibTime(dashboard.data?.lastSyncedAt);
+  const syncBannerClass = cacheIsFresh
+    ? "border-[#16A34A]/30 bg-[#DCFCE7]"
+    : syncIsFailed
+      ? "border-[#DC2626]/30 bg-[#FEE2E2]"
+      : "border-[#F5B800]/40 bg-[#FFF9E8]";
+  const syncTextClass = cacheIsFresh
+    ? "text-[#166534]"
+    : syncIsFailed
+      ? "text-[#DC2626]"
+      : "text-[#92400E]";
+  const syncMarkerClass = cacheIsFresh
+    ? "bg-[#16A34A]"
+    : syncIsFailed
+      ? "bg-[#DC2626]"
+      : "bg-[#F5B800]";
+
+  function reloadCachedData() {
+    dashboard.reload();
+    volcanoes.reload();
+  }
 
   return (
     <AgencyPageShell
       title="Monitoring MAGMA"
       onBack={onBack}
+      backIcon={
+        <Image
+          alt=""
+          height={22}
+          src="/figma-monitor-icon-1.svg"
+          width={22}
+        />
+      }
+      refreshIcon={
+        <Image
+          alt=""
+          height={20}
+          src="/figma-monitor-icon-2.svg"
+          width={20}
+        />
+      }
       active="analitik"
       onNavigate={onNavigate}
-      onRefresh={dashboard.reload}
+      onRefresh={reloadCachedData}
     >
       {dashboard.loading || volcanoes.loading ? (
         <LoadingState />
@@ -485,56 +587,98 @@ function MonitoringScreen({
         <>
           {dashboard.error && <ErrorState message={dashboard.error} />}
           <section
-            className={`rounded-[20px] border p-4 ${
-              dashboard.data?.syncStatus === "SUCCESS"
-                ? "border-[#16A34A]/30 bg-[#DCFCE7]"
-                : dashboard.data?.syncStatus === "FAILED"
-                  ? "border-[#DC2626]/30 bg-[#FEE2E2]"
-                  : "border-[#F5B800]/40 bg-[#FFF9E8]"
-            }`}
+            className={`flex min-h-[78px] items-center justify-between gap-3 rounded-[20px] border p-[15px] ${syncBannerClass}`}
           >
-            <p
-              className={`text-[12px] font-semibold ${
-                dashboard.data?.syncStatus === "SUCCESS"
-                  ? "text-[#166534]"
-                  : dashboard.data?.syncStatus === "FAILED"
-                    ? "text-[#DC2626]"
-                    : "text-[#92400E]"
-              }`}
-            >
-              {dashboard.data?.syncStatus === "SUCCESS"
-                ? "API MAGMA Indonesia Tersinkron"
-                : dashboard.data?.syncStatus === "FAILED"
-                  ? "Sinkronisasi MAGMA Belum Berhasil"
-                  : "Sinkronisasi MAGMA Belum Dijalankan"}
+            <div className="flex min-w-0 items-center gap-[10px]">
+              <span
+                aria-hidden="true"
+                className={`size-[10px] shrink-0 rounded-full ${syncMarkerClass}`}
+              />
+              <div className="min-w-0">
+                <p className={`text-[12px] font-semibold leading-4 ${syncTextClass}`}>
+                  {cacheIsFresh
+                    ? "API MAGMA Indonesia Tersinkron"
+                    : syncIsSuccessful
+                      ? "Data MAGMA perlu diperbarui"
+                    : syncIsFailed
+                      ? "Sinkronisasi MAGMA Belum Berhasil"
+                      : "Sinkronisasi MAGMA Belum Dijalankan"}
+                </p>
+                <p className={`text-[12px] leading-4 ${syncTextClass}`}>
+                  Sumber Resmi: PVMBG • Badan Geologi ESDM
+                </p>
+                {dashboard.data?.latestRunError && (
+                  <p className="text-[11px] leading-4 text-[#DC2626]">
+                    {dashboard.data.latestRunError}
+                  </p>
+                )}
+              </div>
+            </div>
+            <p className={`shrink-0 text-[12px] leading-4 ${syncTextClass} font-[family-name:var(--font-source-code-pro)]`}>
+              {syncTime ?? "--.--"}
+              <br />
+              WIB
             </p>
-            <p className="mt-1 text-[12px] leading-5 text-[#627188]">
-              Status: {dashboard.data?.syncStatus ?? "NOT_SYNCED"} •{" "}
-              {dashboard.data?.stale ? "Data belum segar" : "Data segar"}
-            </p>
-            {dashboard.data?.latestRunError && (
-              <p className="mt-2 text-[12px] leading-5 text-[#DC2626]">
-                {dashboard.data.latestRunError}
-              </p>
-            )}
           </section>
-          <section className="mt-4">
+          <section className="mt-3">
             <h2 className="text-[15px] font-semibold text-[#172033]">
               Daftar Gunung Api Terpantau
             </h2>
-            <div className="mt-3 space-y-3">
+            <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
               {volcanoes.data?.volcanoes?.length ? (
-                volcanoes.data.volcanoes.map((volcano) => (
+                volcanoes.data.volcanoes.map((volcano, index) => (
                   <article
-                    className="rounded-[20px] border border-[#E5E7EB] bg-white p-4"
+                    className={`flex flex-col gap-2 rounded-[20px] bg-white shadow-[0px_1px_1px_#0000000d] ${
+                      index === 0
+                        ? "border-2 border-[#F5B800] p-[18px]"
+                        : "border border-[#E5E7EB] p-[17px]"
+                    }`}
                     key={volcano.code}
                   >
-                    <h3 className="text-[15px] font-semibold text-[#172033]">
-                      {volcano.name}
-                    </h3>
-                    <p className="mt-1 text-[12px] text-[#627188]">
-                      {volcano.activityStatus ?? "Status belum tersedia"}
-                    </p>
+                    <div className="flex w-full items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="text-[17px] font-bold leading-[22px] tracking-[-0.1px] text-[#172033]">
+                          Gunung {volcano.name}
+                        </h3>
+                        {(volcano.location || volcano.elevation !== null) && (
+                          <p className="text-[12px] leading-4 text-[#627188]">
+                            {volcano.location}
+                              {volcano.location && volcano.elevation !== null && " • "}
+                              {volcano.elevation !== null &&
+                                `${new Intl.NumberFormat("id-ID").format(volcano.elevation)} mdpl`}
+                          </p>
+                        )}
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-[10px] py-1 text-[11px] font-semibold leading-[14px] tracking-[0.2px] ${activityBadgeClass(volcano.level)}`}
+                      >
+                        {formatActivityStatus(volcano.activityStatus)}
+                      </span>
+                    </div>
+                    {(volcano.observation || volcano.seismicSummary) && (
+                      <div className="line-clamp-3 text-[12px] leading-4 text-[#1F2937]">
+                        {volcano.observation && <p>{volcano.observation}</p>}
+                        {volcano.seismicSummary && (
+                          <p>{volcano.seismicSummary}</p>
+                        )}
+                      </div>
+                    )}
+                    <div className="flex w-full items-start justify-between gap-2 border-t border-[#E5E7EB] pt-[9px]">
+                      <p className="font-[family-name:var(--font-source-code-pro)] text-[12px] leading-4 text-[#627188]">
+                        Update: {formatReportDate(volcano.reportDate)}
+                        {volcano.reportTime && (
+                          <>
+                            , {volcano.reportTime}
+                            {volcano.reportTimeZone
+                              ? ` ${volcano.reportTimeZone}`
+                              : ""}
+                          </>
+                        )}
+                      </p>
+                      <p className="max-w-[48%] text-right text-[11px] font-semibold leading-[14px] tracking-[0.2px] text-[#172033]">
+                        Riwayat: {volcano.statusHistory ?? "Belum tersedia"}
+                      </p>
+                    </div>
                   </article>
                 ))
               ) : (

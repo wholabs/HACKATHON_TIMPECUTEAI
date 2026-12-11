@@ -3,6 +3,11 @@ import { Prisma } from "@prisma/client";
 import { getPrisma } from "@/lib/prisma";
 import { fetchMagmaJson, getMagmaAccessToken } from "./client";
 import { hashJson } from "./json";
+import {
+  volcanoActivityStatusFromRecord,
+  volcanoCoordinateFromRecord,
+  volcanoNameFromRecord,
+} from "./volcano";
 
 export const magmaSyncEndpoints = [
   ["highlights", "/api/v2/home/esdm"],
@@ -73,17 +78,16 @@ async function materializeVolcanoList(
       throw new Error("Daftar gunung MAGMA berisi record tanpa ga_code.");
     }
 
-    const apiName = record["nama_gunung_api"];
-    const apiStatus = record["status"];
     return {
       code: code.trim(),
-      name:
-        typeof apiName === "string" && apiName.trim()
-          ? apiName.trim()
-          : code.trim(),
-      latitude: coordinateValue(record["latitude"]),
-      longitude: coordinateValue(record["longitude"]),
-      activityStatus: typeof apiStatus === "string" ? apiStatus : null,
+      name: volcanoNameFromRecord(record) ?? code.trim(),
+      latitude:
+        volcanoCoordinateFromRecord(record, "ga_lat_gapi") ??
+        coordinateValue(record["latitude"]),
+      longitude:
+        volcanoCoordinateFromRecord(record, "ga_lon_gapi") ??
+        coordinateValue(record["longitude"]),
+      activityStatus: volcanoActivityStatusFromRecord(record),
       sourcePayload: record,
       sourceEndpoint: endpoint,
       lastFetchedAt: now,

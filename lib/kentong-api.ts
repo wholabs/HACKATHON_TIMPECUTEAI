@@ -8,7 +8,13 @@ import { z } from "zod";
 import { getCurrentUser, type AuthUser } from "@/lib/auth";
 import { isSameOriginRequest, parseJson } from "@/lib/api-utils";
 import { answerDisasterQuestion } from "@/lib/ai-assistant";
+import { buildVolcanoMonitoringCards } from "@/lib/magma/monitoring";
 import { magmaSyncEndpoints } from "@/lib/magma/sync";
+import {
+  volcanoActivityStatusFromRecord,
+  volcanoCoordinateFromRecord,
+  volcanoNameFromRecord,
+} from "@/lib/magma/volcano";
 import { getPrisma } from "@/lib/prisma";
 import { getFirebaseWebConfig } from "@/lib/notifications";
 
@@ -441,6 +447,52 @@ async function getMagmaChanges(request: Request) {
   return Response.json({ versions });
 }
 
+async function getVolcanoMonitoring() {
+  const database = prisma();
+  const volcanoVarEndpoint = "/api/v2/volcano/var";
+  const [volcanoResource, statusDateResource, eruptionResource, versions] =
+    await Promise.all([
+      database.magmaResource.findUnique({
+        where: {
+          endpoint_resourceKey: {
+            endpoint: volcanoVarEndpoint,
+            resourceKey: "snapshot",
+          },
+        },
+      }),
+      database.magmaResource.findUnique({
+        where: {
+          endpoint_resourceKey: {
+            endpoint: "/api/v2/volcano/list/status-date",
+            resourceKey: "snapshot",
+          },
+        },
+      }),
+      database.magmaResource.findUnique({
+        where: {
+          endpoint_resourceKey: {
+            endpoint: "/api/v2/volcano/ven/latest",
+            resourceKey: "snapshot",
+          },
+        },
+      }),
+      database.magmaResourceVersion.findMany({
+        where: { endpoint: volcanoVarEndpoint, resourceKey: "snapshot" },
+        orderBy: { observedAt: "desc" },
+        take: 2,
+      }),
+    ]);
+
+  return Response.json({
+    volcanoes: buildVolcanoMonitoringCards(
+      volcanoResource?.payload,
+      statusDateResource?.payload,
+      eruptionResource?.payload,
+      versions[1]?.payload,
+    ),
+  });
+}
+
 async function activateAlert(alertId: string, actor: AuthUser) {
   const alert = await prisma().alert.findUnique({ where: { id: alertId } });
   if (!alert) return notFound();
@@ -512,9 +564,27 @@ async function handleGet(request: Request, path: string[]) {
 
   if (route === "magma/resources") return getMagmaResources(request);
   if (route === "magma/changes") return getMagmaChanges(request);
+  if (route === "volcanoes/monitoring") return getVolcanoMonitoring();
   if (route === "volcanoes") {
     const volcanoes = await prisma().volcano.findMany({ orderBy: { name: "asc" } });
-    return Response.json({ volcanoes });
+    return Response.json({
+      volcanoes: volcanoes.map((volcano) => ({
+        ...volcano,
+        name:
+          volcano.name === volcano.code
+            ? volcanoNameFromRecord(volcano.sourcePayload) ?? volcano.name
+            : volcano.name,
+        latitude:
+          volcano.latitude ??
+          volcanoCoordinateFromRecord(volcano.sourcePayload, "ga_lat_gapi"),
+        longitude:
+          volcano.longitude ??
+          volcanoCoordinateFromRecord(volcano.sourcePayload, "ga_lon_gapi"),
+        activityStatus:
+          volcano.activityStatus ??
+          volcanoActivityStatusFromRecord(volcano.sourcePayload),
+      })),
+    });
   }
   if (route === "hazard-zones") {
     const user = await getCurrentUser(request);
