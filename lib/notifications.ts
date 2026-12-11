@@ -28,6 +28,7 @@ function getFirebaseMessaging() {
   return getMessaging(app);
 }
 
+
 export function getFirebaseWebConfig() {
   const config = {
     apiKey: process.env.FCM_WEB_API_KEY,

@@ -41,6 +41,8 @@ export async function GET() {
       }),
     ]);
 
+
+  
     const endpointKeys = new Map<string, string>(
       magmaSyncEndpoints.map(([key, path]): [string, string] => [path, key]),
     );
