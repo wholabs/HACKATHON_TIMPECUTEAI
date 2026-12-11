@@ -1,0 +1,287 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Beranda Warga — KENTONG</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#F5B800',
+        'on-primary': '#172033',
+        'bright-yellow': '#FFD84D',
+        'soft-yellow': '#FFF3C4',
+        'on-soft-yellow': '#402D00',
+        'pale-yellow': '#FFF9E8',
+        'navy': '#172033',
+        'on-navy': '#FFFFFF',
+        'primary-text': '#1F2937',
+        'secondary-text': '#64748B',
+        'background': '#F8FAFC',
+        'on-background': '#1F2937',
+        'surface': '#FFFFFF',
+        'on-surface': '#1F2937',
+        'surface-variant': '#F1F5F9',
+        'on-surface-variant': '#475569',
+        'border': '#E5E7EB',
+        'outline': '#CBD5E1',
+        'danger': '#DC2626',
+        'on-danger': '#FFFFFF',
+        'danger-soft': '#FEF2F2',
+        'on-danger-soft': '#991B1B',
+        'alert-orange': '#EA580C',
+        'on-alert-orange': '#212121',
+        'alert-orange-soft': '#FFF7ED',
+        'on-alert-orange-soft': '#9A3412',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-soft': '#FFFBEB',
+        'on-warning-soft': '#92400E',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'success-soft': '#F0FDF4',
+        'on-success-soft': '#166534',
+        'info': '#2563EB',
+        'on-info': '#FFFFFF',
+        'info-soft': '#EFF6FF',
+        'on-info-soft': '#1E40AF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[884px] flex justify-center" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="w-full max-w-[393px] md:max-w-3xl lg:max-w-5xl md:mx-auto md:border-x md:border-border min-h-[884px] bg-background flex flex-col pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top Location & Notification Bar -->
+    <header class="bg-surface px-gutter-lg py-3.5 border-b border-border flex items-center justify-between sticky top-0 z-20">
+      <button type="button" class="inline-flex items-center gap-1.5 text-navy hover:opacity-80">
+        <span class="material-symbols-outlined text-[20px] text-primary" style="font-variation-settings: &#39;FILL&#39; 1;">location_on</span>
+        <span data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Sleman, DIY</span>
+        <span class="material-symbols-outlined text-[18px] text-secondary-text">expand_more</span>
+      </button>
+      <a href="../12-notifications/Notifications.html" aria-label="Notifikasi, 3 belum dibaca" class="relative w-10 h-10 rounded-full bg-surface-variant flex items-center justify-center text-navy hover:bg-pale-yellow">
+        <span class="material-symbols-outlined text-[22px]">notifications</span>
+        <span class="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-danger text-on-danger font-label text-label-sm flex items-center justify-center" aria-hidden="true">3</span>
+      </a>
+    </header>
+
+    <main class="px-gutter-lg pt-4 flex flex-col gap-4">
+      <!-- Greeting -->
+      <div>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">Selamat pagi, Budi Santoso</p>
+        <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-navy">Pantauan Wilayah Merapi</h1>
+      </div>
+
+      <!-- Large Disaster Warning Hero Card -->
+      <section class="relative rounded-xl overflow-hidden bg-navy shadow-sm min-h-[168px] flex flex-col justify-between p-4">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrDB9d-YQZ27VAyRcRnApQ-HfrKRjRbR8Fx-0NDXfqKm75NpvPovcbM020wpcFgMRJBPLucKSUtRxwnzqXGt-bjvKjaZ1KGG_gIY-HMFOMm55fLdehw--VPds1FSGdHvMnpPoWA6KVogaYIoXdN37xsY7XebUyrzNRgB3qDf6toK2U0rOZMkUrq-UFHk5RzYEf9UC5Ybi7sfLvzt3I_jpD_8UcL162pu1QmNT6x5USWJKgHLkIM" alt="Gunung Merapi mengeluarkan asap kawah" class="absolute inset-0 w-full h-full object-cover opacity-80">
+        <div class="absolute inset-0 bg-gradient-to-r from-navy via-navy/85 to-transparent"></div>
+        <div class="relative z-10 flex flex-col gap-1.5 max-w-[230px]">
+          <span class="inline-flex items-center gap-1.5 self-start px-2.5 py-1 rounded-full bg-primary text-on-primary font-label text-label-sm">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">warning</span>
+            <span data-design-text-token="label-sm">Status Peringatan</span>
+          </span>
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-navy mt-1">Waspada</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-navy/90">Aktivitas Gunung Merapi meningkat • Level II</p>
+        </div>
+        <div class="relative z-10 mt-3">
+          <a href="../04-early-warning/EarlyWarning.html" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-primary text-on-primary hover:bg-bright-yellow font-label text-label-md transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Lihat Detail</span>
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Citizen Safety Confirmation Card -->
+      <a href="../07-safety-confirmation/SafetyConfirmation.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface border border-border rounded-lg p-3.5 shadow-sm hover:border-primary hover:bg-pale-yellow transition-colors duration-state-change flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full bg-success-soft text-on-success-soft flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;">check_circle</span>
+          </div>
+          <div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">Status Keselamatan Anda</p>
+            <div class="flex items-center gap-2">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-success-soft">Aman</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text tabular-nums">• 10.30 WIB</span>
+            </div>
+          </div>
+        </div>
+        <span class="material-symbols-outlined text-secondary-text">chevron_right</span>
+      </a>
+
+      <!-- Feature Shortcut Grid (3x2 mobile, 6x1 tablet/desktop) -->
+      <section aria-label="Fitur Utama">
+        <div class="grid grid-cols-3 md:grid-cols-6 gap-3">
+          <a href="../05-disaster-map/DisasterMap.html" class="bg-surface border border-border rounded-lg p-3 flex flex-col items-center text-center gap-2 hover:border-primary hover:bg-pale-yellow transition-colors duration-state-change shadow-sm">
+            <div class="w-11 h-11 rounded-full bg-pale-yellow text-navy flex items-center justify-center">
+              <span class="material-symbols-outlined text-[22px]">map</span>
+            </div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-navy">Peta Bencana</span>
+          </a>
+
+          <a href="../06-evacuation-info/EvacuationInfo.html" class="bg-surface border border-border rounded-lg p-3 flex flex-col items-center text-center gap-2 hover:border-primary hover:bg-pale-yellow transition-colors duration-state-change shadow-sm">
+            <div class="w-11 h-11 rounded-full bg-success-soft text-on-success-soft flex items-center justify-center">
+              <span class="material-symbols-outlined text-[22px]">directions_run</span>
+            </div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-navy">Titik Evakuasi</span>
+          </a>
+
+          <a href="../10-relief-info/ReliefInfo.html" class="bg-surface border border-border rounded-lg p-3 flex flex-col items-center text-center gap-2 hover:border-primary hover:bg-pale-yellow transition-colors duration-state-change shadow-sm">
+            <div class="w-11 h-11 rounded-full bg-info-soft text-on-info-soft flex items-center justify-center">
+              <span class="material-symbols-outlined text-[22px]">inventory_2</span>
+            </div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-navy">Bantuan</span>
+          </a>
+
+          <a href="../11-disaster-education/DisasterEducation.html" class="bg-surface border border-border rounded-lg p-3 flex flex-col items-center text-center gap-2 hover:border-primary hover:bg-pale-yellow transition-colors duration-state-change shadow-sm">
+            <div class="w-11 h-11 rounded-full bg-pale-yellow text-navy flex items-center justify-center">
+              <span class="material-symbols-outlined text-[22px]">menu_book</span>
+            </div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-navy">Edukasi</span>
+          </a>
+
+          <a href="../08-emergency-reporting/EmergencyReporting.html" class="bg-surface border border-border rounded-lg p-3 flex flex-col items-center text-center gap-2 hover:border-primary hover:bg-pale-yellow transition-colors duration-state-change shadow-sm">
+            <div class="w-11 h-11 rounded-full bg-alert-orange-soft text-on-alert-orange-soft flex items-center justify-center">
+              <span class="material-symbols-outlined text-[22px]">campaign</span>
+            </div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-navy">Laporan</span>
+          </a>
+
+          <a href="../09-ai-assistant/AiAssistant.html" class="bg-surface border border-border rounded-lg p-3 flex flex-col items-center text-center gap-2 hover:border-primary hover:bg-pale-yellow transition-colors duration-state-change shadow-sm">
+            <div class="w-11 h-11 rounded-full bg-soft-yellow text-on-soft-yellow flex items-center justify-center">
+              <span class="material-symbols-outlined text-[22px]">smart_toy</span>
+            </div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-navy">AI Assistant</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Latest Disaster Information -->
+      <section class="flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-navy">Informasi Terbaru</h2>
+          <a href="../04-early-warning/EarlyWarning.html" data-design-text-token="label-md" class="font-label text-label-md text-secondary-text hover:text-navy inline-flex items-center">
+            <span>Lihat Semua</span>
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_right</span>
+          </a>
+        </div>
+
+        <a href="../04-early-warning/EarlyWarning.html" class="bg-surface border border-border rounded-lg p-3 shadow-sm flex items-center gap-3 hover:border-primary transition-colors duration-state-change">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrB9I7jDiOSU6MwbH5TCYiACNTu1Z_mgyKdvBqTFOsZSC_odQ6Ud_pfwdL2a_LNGs9RAMg5C0ZoOZ245qndhu0gR-IJ7VpT_lNNAvnJhlug-nLd0biuYYjYdJ1q3dd6ZGbG4mhlrIana6Z_W8pMM8yEgqxUm9DrCySC4z4S4ivbV3KgRfRYuUUlcdgUH0K066AEXtZvUNuVAV5DUFfR9yFYaSVoJC7Kb7j7TKCnEb2JyUddzgP1NCQ" alt="Gunung Merapi" class="w-14 h-14 rounded-md object-cover shrink-0">
+          <div class="flex-1 min-w-0">
+            <h3 data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Status Gunung Merapi masih Waspada</h3>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text mt-0.5 tabular-nums">PVMBG • 2 jam lalu</p>
+          </div>
+          <span class="material-symbols-outlined text-secondary-text">chevron_right</span>
+        </a>
+
+        <!-- Nearby Evacuation Quick Card -->
+        <a href="../06-evacuation-info/EvacuationInfo.html" class="bg-pale-yellow border border-soft-yellow rounded-lg p-3 flex items-center justify-between gap-3 hover:border-primary transition-colors duration-state-change">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-md bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]">home_health</span>
+            </div>
+            <div>
+              <h3 data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Gedung Serbaguna Merapi</h3>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-soft-yellow tabular-nums">Posko Terdekat • ± 1.2 km • Tersedia 400 kursi</p>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-navy">chevron_right</span>
+        </a>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav aria-label="Navigasi Utama Warga" class="fixed bottom-0 w-full max-w-[393px] md:max-w-3xl lg:max-w-5xl md:mx-auto md:border-x md:border-border bg-surface border-t border-border px-4 py-2 grid grid-cols-4 z-30">
+      <a href="../03-citizen-dashboard/CitizenDashboard.html" aria-current="page" class="flex flex-col items-center gap-1 py-1 text-navy">
+        <span class="px-3 py-0.5 rounded-full bg-soft-yellow text-navy flex items-center justify-center">
+          <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;">home</span>
+        </span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm font-bold">Beranda</span>
+      </a>
+      <a href="../05-disaster-map/DisasterMap.html" class="flex flex-col items-center gap-1 py-1 text-secondary-text hover:text-navy">
+        <span class="px-3 py-0.5 flex items-center justify-center">
+          <span class="material-symbols-outlined text-[22px]">map</span>
+        </span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Peta</span>
+      </a>
+      <a href="../12-notifications/Notifications.html" class="relative flex flex-col items-center gap-1 py-1 text-secondary-text hover:text-navy">
+        <span class="px-3 py-0.5 flex items-center justify-center relative">
+          <span class="material-symbols-outlined text-[22px]">notifications</span>
+          <span class="absolute -top-0.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-danger text-on-danger font-label text-label-sm flex items-center justify-center">3</span>
+        </span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Notifikasi</span>
+      </a>
+      <a href="../13-citizen-profile/CitizenProfile.html" class="flex flex-col items-center gap-1 py-1 text-secondary-text hover:text-navy">
+        <span class="px-3 py-0.5 flex items-center justify-center">
+          <span class="material-symbols-outlined text-[22px]">person</span>
+        </span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Profil</span>
+      </a>
+    </nav>
+  </div>
+
+
+</body></html>

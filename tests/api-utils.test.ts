@@ -3,6 +3,10 @@ import { test } from "node:test";
 import { z } from "zod";
 import { isSameOriginRequest, parseJson } from "../lib/api-utils";
 import { getFirebaseWebConfig } from "../lib/notifications";
+import {
+  magmaRateLimitConfig,
+  scheduleMagmaRequest,
+} from "../lib/magma/rate-limit";
 
 const schema = z.object({ name: z.string().min(2) }).strict();
 
@@ -114,4 +118,56 @@ test("Firebase Web configuration is returned only when complete", () => {
       else process.env[key] = value;
     }
   }
+});
+
+test("MAGMA rate limits read from environment and preserve the 3-second minimum", () => {
+  const keys = [
+    "MAGMA_REQUESTS_PER_MINUTE",
+    "MAGMA_REQUESTS_PER_DAY",
+    "MAGMA_MIN_REQUEST_INTERVAL_MS",
+    "MAGMA_AUTH_COOLDOWN_MS",
+  ] as const;
+  const previous = Object.fromEntries(
+    keys.map((key) => [key, process.env[key]]),
+  );
+
+  try {
+    process.env.MAGMA_REQUESTS_PER_MINUTE = "12";
+    process.env.MAGMA_REQUESTS_PER_DAY = "240";
+    process.env.MAGMA_MIN_REQUEST_INTERVAL_MS = "150";
+    process.env.MAGMA_AUTH_COOLDOWN_MS = "1800000";
+
+    assert.deepEqual(magmaRateLimitConfig(), {
+      minIntervalMs: 3000,
+      authCooldownMs: 3600000,
+    });
+
+    process.env.MAGMA_MIN_REQUEST_INTERVAL_MS = "2000";
+    assert.equal(magmaRateLimitConfig().minIntervalMs, 3000);
+  } finally {
+    for (const key of keys) {
+      const value = previous[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+test("MAGMA request reservations schedule once and track the scheduled UTC window", () => {
+  const reservation = scheduleMagmaRequest(
+    {
+      minuteWindow: new Date("2026-12-11T12:00:00.000Z"),
+      minuteCount: 9,
+      dayWindow: new Date("2026-12-11T00:00:00.000Z"),
+      dayCount: 100,
+      lastRequestAt: new Date("2026-12-11T12:00:59.000Z"),
+    },
+    new Date("2026-12-11T12:01:00.000Z"),
+    3000,
+  );
+
+  assert.equal(reservation.scheduledAt.toISOString(), "2026-12-11T12:01:02.000Z");
+  assert.equal(reservation.waitMs, 2000);
+  assert.equal(reservation.minuteCount, 1);
+  assert.equal(reservation.dayCount, 101);
 });

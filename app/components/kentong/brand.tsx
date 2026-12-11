@@ -3,12 +3,25 @@ export function KentongMark({ size = 40 }: { size?: number }) {
     <svg
       aria-hidden="true"
       height={size}
-      viewBox="0 0 40 40"
+      viewBox="0 0 48 40"
       width={size}
     >
-      <path d="M20 5 34 31H6L20 5Z" fill="#F5B800" />
-      <path d="M20 11 28.8 27H11.2L20 11Z" fill="#172033" />
-      <path d="M20 16 23.8 23H16.2L20 16Z" fill="#FFFFFF" />
+      <path
+        d="M4.5 34 17 11l6 10 6-14 14.5 27H4.5Z"
+        fill="none"
+        stroke="#F5B800"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="3"
+      />
+      <path
+        d="m12 34 7.5-13 5 8 5-10 8.5 15"
+        fill="none"
+        stroke="#FFC928"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="2.6"
+      />
     </svg>
   );
 }

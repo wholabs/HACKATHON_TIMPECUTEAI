@@ -25,13 +25,13 @@ export function AgencyBottomNav({
   return (
     <nav
       aria-label="Navigasi utama instansi"
-      className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(66px+env(safe-area-inset-bottom))] items-center justify-around border-t border-[#E5E7EB] bg-white px-2 pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(66px+env(safe-area-inset-bottom))] items-center justify-around border-t border-[#E5E7EB] bg-white px-2 pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {navigationItems.map((item) => {
         const selected = active === item.key;
         return (
           <button
-            className={`flex min-w-[64px] flex-col items-center gap-1 text-[11px] ${
+            className={`relative flex min-w-[64px] flex-col items-center gap-1 text-[11px] ${
               selected
                 ? "font-semibold text-[#F5B800]"
                 : "font-medium text-[#627188]"
@@ -40,8 +40,16 @@ export function AgencyBottomNav({
             onClick={() => onNavigate(item.key)}
             type="button"
           >
-            <Icon name={item.icon} size={22} />
-            {item.label}
+            <span
+              className={`flex h-8 items-center justify-center rounded-full px-3 ${
+                selected ? "bg-[#FFF3C4] text-[#172033]" : "text-current"
+              }`}
+            >
+              <Icon name={item.icon} size={22} />
+            </span>
+            <span className={selected ? "text-[#172033]" : ""}>
+              {item.label}
+            </span>
           </button>
         );
       })}

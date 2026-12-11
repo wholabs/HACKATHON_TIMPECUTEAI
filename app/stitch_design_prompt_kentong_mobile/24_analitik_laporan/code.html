@@ -1,0 +1,201 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analitik &amp; Laporan — KENTONG Instansi</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#F5B800',
+        'on-primary': '#172033',
+        'bright-yellow': '#FFD84D',
+        'soft-yellow': '#FFF3C4',
+        'on-soft-yellow': '#402D00',
+        'pale-yellow': '#FFF9E8',
+        'navy': '#172033',
+        'on-navy': '#FFFFFF',
+        'primary-text': '#1F2937',
+        'secondary-text': '#64748B',
+        'background': '#F8FAFC',
+        'on-background': '#1F2937',
+        'surface': '#FFFFFF',
+        'on-surface': '#1F2937',
+        'surface-variant': '#F1F5F9',
+        'on-surface-variant': '#475569',
+        'border': '#E5E7EB',
+        'outline': '#CBD5E1',
+        'danger': '#DC2626',
+        'on-danger': '#FFFFFF',
+        'danger-soft': '#FEF2F2',
+        'on-danger-soft': '#991B1B',
+        'alert-orange': '#EA580C',
+        'on-alert-orange': '#212121',
+        'alert-orange-soft': '#FFF7ED',
+        'on-alert-orange-soft': '#9A3412',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-soft': '#FFFBEB',
+        'on-warning-soft': '#92400E',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'success-soft': '#F0FDF4',
+        'on-success-soft': '#166534',
+        'info': '#2563EB',
+        'on-info': '#FFFFFF',
+        'info-soft': '#EFF6FF',
+        'on-info-soft': '#1E40AF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[884px] flex justify-center" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="w-full max-w-[393px] md:max-w-3xl lg:max-w-5xl md:mx-auto md:border-x md:border-border min-h-[884px] bg-background flex flex-col pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <header class="bg-navy text-on-navy px-gutter-lg py-3.5 flex items-center justify-between sticky top-0 z-20">
+      <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-on-navy">Analitik &amp; Laporan</h1>
+      <button type="button" class="px-3 py-1.5 rounded-md bg-primary text-on-primary font-label text-label-sm inline-flex items-center gap-1">
+        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+        <span>Ekspor</span>
+      </button>
+    </header>
+
+    <main class="px-gutter-lg py-4 flex flex-col gap-4">
+      <!-- Date & Region Filters -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <select aria-label="Filter Periode" class="px-3 py-2 rounded-md bg-surface border border-border text-body-sm text-navy font-label">
+          <option>7 Hari Terakhir</option>
+          <option>30 Hari Terakhir</option>
+        </select>
+        <select aria-label="Filter Wilayah" class="px-3 py-2 rounded-md bg-surface border border-border text-body-sm text-navy font-label">
+          <option>Semua Wilayah DIY</option>
+          <option>Kab. Sleman</option>
+        </select>
+      </div>
+
+      <!-- Safety Confirmation Chart Card -->
+      <section class="bg-surface border border-border rounded-lg p-4 shadow-sm flex flex-col gap-3">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-navy">Statistik Konfirmasi Keselamatan</h2>
+        <div class="flex items-end justify-between gap-2 h-28 pt-2">
+          <div class="flex-1 flex flex-col items-center gap-1">
+            <div class="w-full bg-success rounded-t-sm" style="height: 82%;"></div>
+            <span class="text-label-sm text-secondary-text">Aman</span>
+          </div>
+          <div class="flex-1 flex flex-col items-center gap-1">
+            <div class="w-full bg-primary rounded-t-sm" style="height: 35%;"></div>
+            <span class="text-label-sm text-secondary-text">Evakuasi</span>
+          </div>
+          <div class="flex-1 flex flex-col items-center gap-1">
+            <div class="w-full bg-outline rounded-t-sm" style="height: 18%;"></div>
+            <span class="text-label-sm text-secondary-text">Blm Cek</span>
+          </div>
+          <div class="flex-1 flex flex-col items-center gap-1">
+            <div class="w-full bg-danger rounded-t-sm" style="height: 8%;"></div>
+            <span class="text-label-sm text-secondary-text">Darurat</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Key Operational Metrics -->
+      <section class="grid grid-cols-2 gap-2.5">
+        <div class="bg-surface border border-border rounded-lg p-3 shadow-sm">
+          <span class="text-body-sm text-secondary-text">Peringatan Terbit</span>
+          <p class="font-headline text-headline-md text-navy tabular-nums">14 Kali</p>
+        </div>
+        <div class="bg-surface border border-border rounded-lg p-3 shadow-sm">
+          <span class="text-body-sm text-secondary-text">Progres Pemulihan</span>
+          <p class="font-headline text-headline-md text-on-success-soft tabular-nums">68%</p>
+        </div>
+      </section>
+
+      <a href="../25-command-center-desktop/CommandCenterDesktop.html" class="w-full py-3 px-4 rounded-md bg-pale-yellow border border-soft-yellow text-navy font-label text-label-md flex items-center justify-center gap-2 hover:bg-soft-yellow">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">desktop_windows</span>
+        <span>Buka Command Center Desktop</span>
+      </a>
+    </main>
+
+    <!-- Instansi Bottom Navigation -->
+    <nav aria-label="Navigasi Utama Instansi" class="fixed bottom-0 w-full max-w-[393px] md:max-w-3xl lg:max-w-5xl md:mx-auto md:border-x md:border-border bg-surface border-t border-border px-4 py-2 grid grid-cols-4 z-30">
+      <a href="../14-command-center/CommandCenter.html" class="flex flex-col items-center gap-1 py-1 text-secondary-text hover:text-navy">
+        <span class="px-3 py-0.5 flex items-center justify-center"><span class="material-symbols-outlined text-[22px]">dashboard</span></span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Dashboard</span>
+      </a>
+      <a href="../16-alert-management/AlertManagement.html" class="flex flex-col items-center gap-1 py-1 text-secondary-text hover:text-navy">
+        <span class="px-3 py-0.5 flex items-center justify-center"><span class="material-symbols-outlined text-[22px]">campaign</span></span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Peringatan</span>
+      </a>
+      <a href="../20-relief-management/ReliefManagement.html" class="flex flex-col items-center gap-1 py-1 text-secondary-text hover:text-navy">
+        <span class="px-3 py-0.5 flex items-center justify-center"><span class="material-symbols-outlined text-[22px]">inventory_2</span></span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Bantuan</span>
+      </a>
+      <a href="../24-analytics-reporting/AnalyticsReporting.html" aria-current="page" class="flex flex-col items-center gap-1 py-1 text-navy">
+        <span class="px-3 py-0.5 rounded-full bg-soft-yellow text-navy flex items-center justify-center"><span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;">bar_chart</span></span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm font-bold">Analitik</span>
+      </a>
+    </nav>
+  </div>
+
+
+</body></html>

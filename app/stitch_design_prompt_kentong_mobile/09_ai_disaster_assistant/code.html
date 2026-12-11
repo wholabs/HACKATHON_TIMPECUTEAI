@@ -1,0 +1,200 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Disaster Assistant — KENTONG</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#F5B800',
+        'on-primary': '#172033',
+        'bright-yellow': '#FFD84D',
+        'soft-yellow': '#FFF3C4',
+        'on-soft-yellow': '#402D00',
+        'pale-yellow': '#FFF9E8',
+        'navy': '#172033',
+        'on-navy': '#FFFFFF',
+        'primary-text': '#1F2937',
+        'secondary-text': '#64748B',
+        'background': '#F8FAFC',
+        'on-background': '#1F2937',
+        'surface': '#FFFFFF',
+        'on-surface': '#1F2937',
+        'surface-variant': '#F1F5F9',
+        'on-surface-variant': '#475569',
+        'border': '#E5E7EB',
+        'outline': '#CBD5E1',
+        'danger': '#DC2626',
+        'on-danger': '#FFFFFF',
+        'danger-soft': '#FEF2F2',
+        'on-danger-soft': '#991B1B',
+        'alert-orange': '#EA580C',
+        'on-alert-orange': '#212121',
+        'alert-orange-soft': '#FFF7ED',
+        'on-alert-orange-soft': '#9A3412',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-soft': '#FFFBEB',
+        'on-warning-soft': '#92400E',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'success-soft': '#F0FDF4',
+        'on-success-soft': '#166534',
+        'info': '#2563EB',
+        'on-info': '#FFFFFF',
+        'info-soft': '#EFF6FF',
+        'on-info-soft': '#1E40AF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[884px] flex justify-center" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="w-full max-w-[393px] md:max-w-3xl lg:max-w-5xl md:mx-auto md:border-x md:border-border min-h-[884px] bg-background flex flex-col justify-between" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top Bar -->
+    <header class="bg-surface px-gutter-lg py-3.5 border-b border-border flex items-center justify-between sticky top-0 z-20">
+      <a href="../03-citizen-dashboard/CitizenDashboard.html" aria-label="Kembali" class="w-9 h-9 rounded-full flex items-center justify-center text-navy hover:bg-pale-yellow">
+        <span class="material-symbols-outlined text-[22px]">arrow_back</span>
+      </a>
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-success"></span>
+        <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-navy">AI Disaster Assistant</h1>
+      </div>
+      <button type="button" aria-label="Riwayat Percakapan" class="w-9 h-9 rounded-full flex items-center justify-center text-navy hover:bg-pale-yellow">
+        <span class="material-symbols-outlined text-[20px]">history</span>
+      </button>
+    </header>
+
+    <!-- Chat Area -->
+    <main class="flex-1 px-gutter-lg py-4 flex flex-col gap-4 overflow-y-auto">
+      <!-- Disclaimer Banner -->
+      <div class="rounded-md bg-pale-yellow border border-soft-yellow p-2.5 flex items-start gap-2">
+        <span class="material-symbols-outlined text-[18px] text-on-soft-yellow shrink-0 mt-0.5">info</span>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-soft-yellow">
+          KENTONG AI adalah asisten informasi kesiapsiagaan, bukan otoritas penentu keputusan evakuasi resmi. Selalu ikuti instruksi BPBD &amp; PVMBG.
+        </p>
+      </div>
+
+      <!-- Bot Welcome Message -->
+      <div class="flex items-start gap-2.5">
+        <div class="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0 shadow-sm">
+          <span class="material-symbols-outlined text-[20px]">smart_toy</span>
+        </div>
+        <div class="bg-surface border border-border rounded-lg rounded-tl-sm p-3.5 shadow-sm max-w-[285px]">
+          <p data-design-text-token="body-md" class="font-body text-body-md text-primary-text">
+            Halo! Saya <strong>KENTONG AI</strong>, Asisten Kebencanaan Anda. Ada yang bisa saya bantu terkait kesiapsiagaan atau informasi posko?
+          </p>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text block mt-1.5 tabular-nums">10.32 WIB</span>
+        </div>
+      </div>
+
+      <!-- Quick Question Buttons -->
+      <section aria-label="Pertanyaan Cepat" class="flex flex-col gap-2 pl-11">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-secondary-text">Pertanyaan Cepat</span>
+        <button type="button" class="text-left bg-surface border border-border hover:border-primary hover:bg-pale-yellow rounded-lg px-3.5 py-2.5 shadow-sm transition-colors duration-state-change">
+          <span data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Apa yang harus dilakukan saat erupsi?</span>
+        </button>
+        <button type="button" class="text-left bg-surface border border-border hover:border-primary hover:bg-pale-yellow rounded-lg px-3.5 py-2.5 shadow-sm transition-colors duration-state-change">
+          <span data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Di mana lokasi pengungsian terdekat?</span>
+        </button>
+        <button type="button" class="text-left bg-surface border border-border hover:border-primary hover:bg-pale-yellow rounded-lg px-3.5 py-2.5 shadow-sm transition-colors duration-state-change">
+          <span data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Apa saja isi tas siaga?</span>
+        </button>
+        <button type="button" class="text-left bg-surface border border-border hover:border-primary hover:bg-pale-yellow rounded-lg px-3.5 py-2.5 shadow-sm transition-colors duration-state-change">
+          <span data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Bagaimana jika pengungsian penuh?</span>
+        </button>
+      </section>
+
+      <!-- Sample User + Bot Follow-up -->
+      <div class="flex justify-end">
+        <div class="bg-soft-yellow text-on-soft-yellow rounded-lg rounded-tr-sm px-3.5 py-2.5 max-w-[260px]">
+          <p data-design-text-token="body-md" class="font-body text-body-md">Apa saja isi tas siaga?</p>
+        </div>
+      </div>
+
+      <div class="flex items-start gap-2.5">
+        <div class="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0 shadow-sm">
+          <span class="material-symbols-outlined text-[20px]">smart_toy</span>
+        </div>
+        <div class="bg-surface border border-border rounded-lg rounded-tl-sm p-3.5 shadow-sm max-w-[285px]">
+          <p data-design-text-token="body-md" class="font-body text-body-md text-primary-text">
+            Siapkan air minum (3 hari), masker N95, kacamata pelindung debu, senter, obat pribadi, uang tunai, dan salinan dokumen penting dalam map tahan air.
+          </p>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Input Bar -->
+    <footer class="bg-surface border-t border-border p-3 flex items-center gap-2">
+      <input type="text" placeholder="Tulis pertanyaan Anda..." class="flex-1 px-3.5 py-2.5 rounded-md bg-background border border-border text-primary-text placeholder:text-secondary-text font-body text-body-md focus:border-primary focus:ring-2 focus:ring-soft-yellow">
+      <button type="button" aria-label="Kirim pesan" class="w-11 h-11 rounded-md bg-primary text-on-primary hover:bg-bright-yellow flex items-center justify-center shrink-0 shadow-sm">
+        <span class="material-symbols-outlined text-[20px]">send</span>
+      </button>
+    </footer>
+  </div>
+
+
+</body></html>

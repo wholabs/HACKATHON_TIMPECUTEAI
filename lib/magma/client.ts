@@ -6,6 +6,10 @@ import {
   encryptToken,
   getTokenExpiry,
 } from "./crypto";
+import {
+  magmaRateLimitConfig,
+  reserveMagmaRequest,
+} from "./rate-limit";
 
 const envSchema = z.object({
   appId: z.string().trim().min(1),
@@ -137,6 +141,21 @@ export async function getMagmaAccessToken() {
         );
       }
 
+      if (
+        cached.lastLoginAt &&
+        cached.lastLoginAt.getTime() >
+          Date.now() - magmaRateLimitConfig().authCooldownMs
+      ) {
+        throw new Error(
+          "Autentikasi MAGMA sedang dalam cooldown satu jam. Gunakan token tersimpan atau coba setelah cooldown berakhir.",
+        );
+      }
+
+      await transaction.magmaAuthToken.update({
+        where: { id: 1 },
+        data: { lastLoginAt: new Date() },
+      });
+
       const fresh = await requestNewToken(
         config.appId,
         config.secretKey,
@@ -161,6 +180,7 @@ export async function getMagmaAccessToken() {
 
 export async function fetchMagmaJson(path: string, token: string) {
   const { apiBaseUrl } = getConfig();
+  await reserveMagmaRequest();
   const response = await fetch(
     `${apiBaseUrl.replace(/\/+$/, "")}${path}`,
     {
@@ -173,6 +193,14 @@ export async function fetchMagmaJson(path: string, token: string) {
     },
   );
 
+  if (response.status === 429) {
+    const retryAfter = response.headers.get("Retry-After");
+    throw new Error(
+      `MAGMA membalas 429 Too Many Requests${
+        retryAfter ? `; Retry-After ${retryAfter}` : ""
+      }.`,
+    );
+  }
   if (!response.ok) {
     throw new Error(`MAGMA membalas HTTP ${response.status} untuk ${path}.`);
   }

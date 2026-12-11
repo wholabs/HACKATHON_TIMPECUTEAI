@@ -12,11 +12,30 @@ Koordinat lokasi warga hanya disimpan setelah persetujuan eksplisit.
 - `404`: data tidak ditemukan atau bukan milik warga saat ini.
 - `409`: perubahan konflik, kapasitas penuh, atau transisi status tidak valid.
 - `422`: validasi input atau persyaratan sumber resmi gagal.
-- `429`: terlalu banyak percobaan login.
+- `429`: terlalu banyak percobaan login atau MAGMA meminta jeda; header
+  `Retry-After` diteruskan bila disediakan MAGMA.
 - `503`: integrasi/provider belum dikonfigurasi atau data sumber belum tersedia.
 
 Validasi gagal mengembalikan `{ "message": "...", "issues": [...] }`.
 Route non-GET memeriksa Origin untuk menolak cross-origin browser request.
+
+## Pemetaan integrasi frontend
+
+| Modul | Endpoint aktual | Method | Status |
+|---|---|---|---|
+| Autentikasi dan profil | `/auth/login`, `/auth/register`, `/auth/me`, `/auth/logout`, `/profile/location` | POST/GET | Terverifikasi |
+| Dashboard warga | `/citizen/summary`, `/notifications`, `/dashboard` | GET | Terverifikasi |
+| Data gunung API dan dashboard | `/magma/resources`, `/volcanoes`, `/volcanoes/monitoring`, `/dashboard` | GET | Terverifikasi |
+| Lookup geohazard lokasi publik MAGMA | `/magma/location?lat=-7.54&lng=110.45` | GET | Terverifikasi melalui endpoint publik resmi |
+| Peringatan dini | `/alerts`, `/alerts/:id` | GET/POST/PATCH | Terverifikasi |
+| Peta dan zona bahaya | `/hazard-zones`, `/evacuation-points`, `/aid-needs` | GET/POST/PATCH | Terverifikasi |
+| Evakuasi dan keselamatan | `/evacuation-points/:id/check-in`, `/evacuation-points/:id/check-out`, `/safety-confirmations` | POST/GET | Terverifikasi |
+| Laporan masyarakat | `/reports`, `/reports/:id`, `/reports/:id/aid-need` | GET/POST/PATCH | Terverifikasi |
+| Bantuan kemanusiaan | `/aid-needs`, `/aid-distributions`, `/aid-distributions/:id/receipt`, `/agency/aid-coverage` | GET/POST/PATCH | Terverifikasi |
+| Pemulihan | `/recovery-projects`, `/recovery-projects/:id` | GET/POST/PATCH | Terverifikasi |
+| Edukasi | `/education`, `/education/:id` | GET/POST/PATCH | Terverifikasi |
+| Notifikasi | `/notifications`, `/notifications/:id`, `/push-subscriptions` | GET/POST/PATCH/DELETE | Terverifikasi |
+| AI assistant | `/ai/chat` | POST | Terverifikasi bila provider dikonfigurasi |
 
 ## Autentikasi
 
@@ -40,6 +59,7 @@ instansi tidak dapat dipilih tanpa `AGENCY_INVITE_CODE` server. Password minimum
 | GET | `/magma/resources?endpoint=...` | publik | Snapshot untuk endpoint MAGMA tersinkron yang dikenal |
 | GET | `/magma/changes?endpoint=...&limit=25` | publik | Histori versi, maksimum 100 |
 | GET | `/volcanoes` | publik | Daftar gunung hasil materialisasi sinkronisasi MAGMA |
+| GET | `/volcanoes/monitoring` | publik | Kartu monitoring gunung api dari snapshot VAR, status, dan laporan terbaru MAGMA |
 | GET | `/agency/summary` | instansi | Statistik laporan, pengungsian, alert, bantuan dan sinkronisasi |
 | GET | `/agency/aid-coverage` | instansi | Kebutuhan, alokasi dan pemenuhan bantuan per wilayah |
 | GET | `/citizen/summary` | sesi | Alert, check-in dan titik pengungsian |

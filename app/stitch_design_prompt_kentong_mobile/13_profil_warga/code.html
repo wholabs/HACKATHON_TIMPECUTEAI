@@ -1,0 +1,210 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profil Warga — KENTONG</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#F5B800',
+        'on-primary': '#172033',
+        'bright-yellow': '#FFD84D',
+        'soft-yellow': '#FFF3C4',
+        'on-soft-yellow': '#402D00',
+        'pale-yellow': '#FFF9E8',
+        'navy': '#172033',
+        'on-navy': '#FFFFFF',
+        'primary-text': '#1F2937',
+        'secondary-text': '#64748B',
+        'background': '#F8FAFC',
+        'on-background': '#1F2937',
+        'surface': '#FFFFFF',
+        'on-surface': '#1F2937',
+        'surface-variant': '#F1F5F9',
+        'on-surface-variant': '#475569',
+        'border': '#E5E7EB',
+        'outline': '#CBD5E1',
+        'danger': '#DC2626',
+        'on-danger': '#FFFFFF',
+        'danger-soft': '#FEF2F2',
+        'on-danger-soft': '#991B1B',
+        'alert-orange': '#EA580C',
+        'on-alert-orange': '#212121',
+        'alert-orange-soft': '#FFF7ED',
+        'on-alert-orange-soft': '#9A3412',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-soft': '#FFFBEB',
+        'on-warning-soft': '#92400E',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'success-soft': '#F0FDF4',
+        'on-success-soft': '#166534',
+        'info': '#2563EB',
+        'on-info': '#FFFFFF',
+        'info-soft': '#EFF6FF',
+        'on-info-soft': '#1E40AF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[884px] flex justify-center" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="w-full max-w-[393px] md:max-w-3xl lg:max-w-5xl md:mx-auto md:border-x md:border-border min-h-[884px] bg-background flex flex-col pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <header class="bg-surface px-gutter-lg py-3.5 border-b border-border flex items-center justify-between sticky top-0 z-20">
+      <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-navy">Profil Warga</h1>
+      <button type="button" aria-label="Pengaturan" class="w-9 h-9 rounded-full flex items-center justify-center text-navy hover:bg-pale-yellow">
+        <span class="material-symbols-outlined text-[20px]">settings</span>
+      </button>
+    </header>
+
+    <main class="px-gutter-lg py-4 flex flex-col gap-4">
+      <!-- Profile Identity Card -->
+      <section class="bg-surface border border-border rounded-xl p-4 shadow-sm flex items-center gap-3.5">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrC2WUR80sOkK4czUeqWKHqpsh-S_1cEk-sj4Z7DHaYSGSGBTsG-yeYwjnU-okITQsofmGjHUqn07M7hy7qtVsIPegK_lNRSKRcmapiTNYrT4UMGOYBTdUaeNYKamu2XH1PY26OwP68DCrC45oWPlG_ti5oFV-f-HSnYgOxqdk7CBvKCl362CEiAnH9SbAVccE2oynln08YkBMtTrdg5J8jIe20DzfUVhuEnsfSKtG3SVtz1mpTbp7U" alt="Foto Budi Santoso" class="w-16 h-16 rounded-full object-cover border-2 border-primary shrink-0">
+        <div class="flex-1 min-w-0">
+          <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-navy">Budi Santoso</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text tabular-nums">+62 812-3456-7890</p>
+          <span class="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full bg-success-soft text-on-success-soft font-label text-label-sm">
+            Terverifikasi • Aman
+          </span>
+        </div>
+      </section>
+
+      <!-- Address & Emergency Contact -->
+      <section class="bg-surface border border-border rounded-lg p-4 shadow-sm flex flex-col gap-3">
+        <div class="flex items-start gap-3">
+          <span class="material-symbols-outlined text-[20px] text-primary mt-0.5" style="font-variation-settings: &#39;FILL&#39; 1;">home</span>
+          <div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-secondary-text">Alamat Terdaftar</span>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-navy">Jl. Pakembinangun No. 14, Kec. Pakem, Kab. Sleman, DIY</p>
+          </div>
+        </div>
+        <div class="border-t border-border pt-3 flex items-start gap-3">
+          <span class="material-symbols-outlined text-[20px] text-navy mt-0.5">contact_phone</span>
+          <div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-secondary-text">Kontak Darurat</span>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-navy">Siti Aminah (Istri) • 0813-9876-5432</p>
+          </div>
+        </div>
+        <div class="border-t border-border pt-3 flex items-start gap-3">
+          <span class="material-symbols-outlined text-[20px] text-navy mt-0.5">family_restroom</span>
+          <div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-secondary-text">Informasi Keluarga</span>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-navy">4 Anggota Keluarga (2 Dewasa, 2 Anak)</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Links -->
+      <section class="bg-surface border border-border rounded-lg overflow-hidden shadow-sm">
+        <a href="../07-safety-confirmation/SafetyConfirmation.html" class="px-4 py-3.5 flex items-center justify-between hover:bg-pale-yellow border-b border-border">
+          <div class="flex items-center gap-3">
+            <span class="material-symbols-outlined text-[20px] text-navy">history</span>
+            <span data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Riwayat Konfirmasi Keselamatan</span>
+          </div>
+          <span class="material-symbols-outlined text-secondary-text">chevron_right</span>
+        </a>
+        <a href="../14-command-center/CommandCenter.html" class="px-4 py-3.5 flex items-center justify-between hover:bg-pale-yellow">
+          <div class="flex items-center gap-3">
+            <span class="material-symbols-outlined text-[20px] text-navy">swap_horiz</span>
+            <span data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Beralih ke Mode Petugas Instansi</span>
+          </div>
+          <span class="material-symbols-outlined text-secondary-text">chevron_right</span>
+        </a>
+      </section>
+
+      <a href="../01-splash-screen/SplashScreen.html" class="w-full py-3 px-4 rounded-md bg-danger-soft text-on-danger-soft border border-danger/20 hover:opacity-90 flex items-center justify-center gap-2 font-label text-label-lg">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>
+        <span>Keluar dari Akun</span>
+      </a>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav aria-label="Navigasi Utama Warga" class="fixed bottom-0 w-full max-w-[393px] md:max-w-3xl lg:max-w-5xl md:mx-auto md:border-x md:border-border bg-surface border-t border-border px-4 py-2 grid grid-cols-4 z-30">
+      <a href="../03-citizen-dashboard/CitizenDashboard.html" class="flex flex-col items-center gap-1 py-1 text-secondary-text hover:text-navy">
+        <span class="px-3 py-0.5 flex items-center justify-center"><span class="material-symbols-outlined text-[22px]">home</span></span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Beranda</span>
+      </a>
+      <a href="../05-disaster-map/DisasterMap.html" class="flex flex-col items-center gap-1 py-1 text-secondary-text hover:text-navy">
+        <span class="px-3 py-0.5 flex items-center justify-center"><span class="material-symbols-outlined text-[22px]">map</span></span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Peta</span>
+      </a>
+      <a href="../12-notifications/Notifications.html" class="flex flex-col items-center gap-1 py-1 text-secondary-text hover:text-navy">
+        <span class="px-3 py-0.5 flex items-center justify-center"><span class="material-symbols-outlined text-[22px]">notifications</span></span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Notifikasi</span>
+      </a>
+      <a href="../13-citizen-profile/CitizenProfile.html" aria-current="page" class="flex flex-col items-center gap-1 py-1 text-navy">
+        <span class="px-3 py-0.5 rounded-full bg-soft-yellow text-navy flex items-center justify-center">
+          <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;">person</span>
+        </span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm font-bold">Profil</span>
+      </a>
+    </nav>
+  </div>
+
+
+</body></html>

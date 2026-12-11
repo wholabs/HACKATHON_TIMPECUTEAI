@@ -2,7 +2,12 @@
 
 import { Icon, type IconName } from "./icons";
 
-export type MobileNavKey = "home" | "peta" | "notifikasi" | "profil";
+export type MobileNavKey =
+  | "home"
+  | "peta"
+  | "evakuasi"
+  | "bantuan"
+  | "profil";
 
 const navigationItems: Array<{
   label: string;
@@ -11,44 +16,45 @@ const navigationItems: Array<{
 }> = [
   { label: "Beranda", key: "home", icon: "home" },
   { label: "Peta", key: "peta", icon: "map" },
-  { label: "Notifikasi", key: "notifikasi", icon: "bell" },
+  { label: "Evakuasi", key: "evakuasi", icon: "walk" },
+  { label: "Bantuan", key: "bantuan", icon: "shield" },
   { label: "Profil", key: "profil", icon: "person" },
 ];
 
 export function MobileBottomNav({
   active,
-  notificationCount = 0,
   onNavigate,
 }: {
   active: MobileNavKey;
-  notificationCount?: number;
   onNavigate: (key: MobileNavKey) => void;
 }) {
   return (
     <nav
       aria-label="Navigasi utama warga"
-      className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(66px+env(safe-area-inset-bottom))] items-center justify-around border-t border-[#E5E7EB] bg-white px-2 pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(76px+env(safe-area-inset-bottom))] items-center justify-around border-t border-[#E8EDF3] bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(20,36,59,0.06)] backdrop-blur-md md:hidden"
     >
       {navigationItems.map((item) => {
         const selected = active === item.key;
         return (
           <button
-            className={`flex min-w-[64px] flex-col items-center gap-1 text-[11px] ${
+            aria-current={selected ? "page" : undefined}
+            className={`relative mx-0.5 flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[16px] px-1 text-[10px] transition ${
               selected
-                ? "font-semibold text-[#F5B800]"
-                : "font-medium text-[#627188]"
+                ? "bg-[#FFC928] font-semibold text-[#14243B]"
+                : "font-medium text-[#64748B] hover:bg-[#F5F7FA]"
             }`}
             key={item.key}
             onClick={() => onNavigate(item.key)}
             type="button"
           >
-            <Icon name={item.icon} size={22} />
-            {item.label}
-            {item.key === "notifikasi" && notificationCount > 0 && (
-              <span className="absolute top-2 ml-7 flex size-4 items-center justify-center rounded-full bg-[#DC2626] text-[9px] font-bold text-white">
-                {notificationCount > 9 ? "9+" : notificationCount}
-              </span>
-            )}
+            <span
+              className={`flex h-7 min-w-10 items-center justify-center rounded-full px-2 ${
+                selected ? "text-[#14243B]" : "text-current"
+              }`}
+            >
+              <Icon name={item.icon} size={20} />
+            </span>
+            <span>{item.label}</span>
           </button>
         );
       })}

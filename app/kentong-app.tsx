@@ -13,11 +13,15 @@ type AuthUser = {
   email: string;
   name: string;
   role: "CITIZEN" | "AGENCY";
+  districtCode?: string | null;
 };
 
 export default function KentongApp() {
   const [screen, setScreen] = useState<Screen>("splash");
   const [user, setUser] = useState<AuthUser>();
+  const [authInitialMode, setAuthInitialMode] = useState<
+    "login" | "register"
+  >("login");
   const [restoringSession, setRestoringSession] = useState(true);
 
   useEffect(() => {
@@ -56,6 +60,7 @@ export default function KentongApp() {
   if (screen === "auth") {
     return (
       <AuthScreen
+        initialMode={authInitialMode}
         onBack={() => setScreen("splash")}
         onSubmit={(authenticatedUser) => {
           setUser(authenticatedUser);
@@ -67,11 +72,20 @@ export default function KentongApp() {
 
   if (screen === "home") {
     if (user?.role === "AGENCY") {
-      return <AgencyApp name={user.name} />;
+      return (
+        <AgencyApp
+          name={user.name}
+          onLogout={() => {
+            setUser(undefined);
+            setScreen("splash");
+          }}
+        />
+      );
     }
     return (
       <HomeScreen
         name={user?.name ?? "Warga"}
+        districtCode={user?.districtCode}
         onLogout={() => {
           setUser(undefined);
           setScreen("splash");
@@ -80,5 +94,12 @@ export default function KentongApp() {
     );
   }
 
-  return <SplashScreen onContinue={() => setScreen("auth")} />;
+  return (
+    <SplashScreen
+      onContinue={(mode = "login") => {
+        setAuthInitialMode(mode);
+        setScreen("auth");
+      }}
+    />
+  );
 }

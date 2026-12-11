@@ -1,0 +1,213 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Konfirmasi Keselamatan — KENTONG</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#F5B800',
+        'on-primary': '#172033',
+        'bright-yellow': '#FFD84D',
+        'soft-yellow': '#FFF3C4',
+        'on-soft-yellow': '#402D00',
+        'pale-yellow': '#FFF9E8',
+        'navy': '#172033',
+        'on-navy': '#FFFFFF',
+        'primary-text': '#1F2937',
+        'secondary-text': '#64748B',
+        'background': '#F8FAFC',
+        'on-background': '#1F2937',
+        'surface': '#FFFFFF',
+        'on-surface': '#1F2937',
+        'surface-variant': '#F1F5F9',
+        'on-surface-variant': '#475569',
+        'border': '#E5E7EB',
+        'outline': '#CBD5E1',
+        'danger': '#DC2626',
+        'on-danger': '#FFFFFF',
+        'danger-soft': '#FEF2F2',
+        'on-danger-soft': '#991B1B',
+        'alert-orange': '#EA580C',
+        'on-alert-orange': '#212121',
+        'alert-orange-soft': '#FFF7ED',
+        'on-alert-orange-soft': '#9A3412',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-soft': '#FFFBEB',
+        'on-warning-soft': '#92400E',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'success-soft': '#F0FDF4',
+        'on-success-soft': '#166534',
+        'info': '#2563EB',
+        'on-info': '#FFFFFF',
+        'info-soft': '#EFF6FF',
+        'on-info-soft': '#1E40AF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[884px] flex justify-center" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="w-full max-w-[393px] md:max-w-3xl lg:max-w-5xl md:mx-auto md:border-x md:border-border min-h-[884px] bg-background flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <header class="bg-surface px-gutter-lg py-3.5 border-b border-border flex items-center justify-between sticky top-0 z-20">
+      <a href="../03-citizen-dashboard/CitizenDashboard.html" aria-label="Kembali" class="w-9 h-9 rounded-full flex items-center justify-center text-navy hover:bg-pale-yellow">
+        <span class="material-symbols-outlined text-[22px]">arrow_back</span>
+      </a>
+      <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-navy">Konfirmasi Keselamatan</h1>
+      <div class="w-9"></div>
+    </header>
+
+    <main class="px-gutter-lg py-4 flex flex-col gap-4">
+      <!-- Current Status Banner -->
+      <section class="bg-success-soft border border-success/20 rounded-xl p-4 flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-full bg-surface text-on-success-soft flex items-center justify-center shrink-0 shadow-sm">
+          <span class="material-symbols-outlined text-[28px]" style="font-variation-settings: &#39;FILL&#39; 1;">verified_user</span>
+        </div>
+        <div>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-success-soft">Status Saat Ini</p>
+          <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-success-soft">Sudah di Lokasi Aman</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-success-soft tabular-nums">Diperbarui: 10 Des 2025 • 10.30 WIB</p>
+        </div>
+      </section>
+
+      <!-- Safety Status Options -->
+      <section class="bg-surface border border-border rounded-lg p-4 shadow-sm flex flex-col gap-3">
+        <h3 data-design-text-token="title-md" class="font-title text-title-md text-navy">Pilih Kondisi Anda</h3>
+        <div class="flex flex-col gap-2.5">
+          <label class="flex items-center gap-3 p-3 rounded-md border border-border bg-surface hover:bg-pale-yellow cursor-pointer">
+            <input type="radio" name="safety_status" class="text-primary focus:ring-primary">
+            <span class="material-symbols-outlined text-[20px] text-secondary-text">help_outline</span>
+            <span data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Belum terkonfirmasi</span>
+          </label>
+
+          <label class="flex items-center gap-3 p-3 rounded-md border border-border bg-surface hover:bg-pale-yellow cursor-pointer">
+            <input type="radio" name="safety_status" class="text-primary focus:ring-primary">
+            <span class="material-symbols-outlined text-[20px] text-warning">directions_walk</span>
+            <span data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Dalam perjalanan evakuasi</span>
+          </label>
+
+          <label class="flex items-center gap-3 p-3 rounded-md border-2 border-primary bg-pale-yellow cursor-pointer">
+            <input type="radio" name="safety_status" checked class="text-primary focus:ring-primary">
+            <span class="material-symbols-outlined text-[20px] text-on-success-soft">check_circle</span>
+            <span data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Sudah di lokasi aman</span>
+          </label>
+
+          <label class="flex items-center gap-3 p-3 rounded-md border border-danger/30 bg-danger-soft cursor-pointer">
+            <input type="radio" name="safety_status" class="text-danger focus:ring-danger">
+            <span class="material-symbols-outlined text-[20px] text-danger">sos</span>
+            <span data-design-text-token="title-sm" class="font-title text-title-sm text-on-danger-soft">Membutuhkan bantuan segera</span>
+          </label>
+        </div>
+
+        <!-- Location & Shelter Selection -->
+        <label class="flex flex-col gap-1.5 pt-2">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-navy">Lokasi Pengungsian</span>
+          <select class="w-full px-3.5 py-2.5 rounded-md bg-surface border border-border text-primary-text font-body text-body-md focus:border-primary focus:ring-2 focus:ring-soft-yellow">
+            <option>Gedung Serbaguna Merapi (Pakem)</option>
+            <option>Lapangan Desa Sumberadi</option>
+            <option>Balai Desa Glagaharjo</option>
+            <option>Rumah Kerabat (Luar Zona Bahaya)</option>
+          </select>
+        </label>
+
+        <div class="flex items-center justify-between p-3 rounded-md bg-surface-variant">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[18px] text-navy">my_location</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-navy">Pakembinangun, Sleman (-7.665, 110.418)</span>
+          </div>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-success-soft">GPS Aktif</span>
+        </div>
+
+        <button type="button" class="w-full py-3.5 px-5 rounded-md bg-primary text-on-primary hover:bg-bright-yellow transition-colors duration-state-change shadow-sm font-label text-label-lg mt-1">
+          <span data-design-text-token="label-lg">Kirim Konfirmasi Keselamatan</span>
+        </button>
+      </section>
+
+      <!-- Confirmation History -->
+      <section class="flex flex-col gap-2">
+        <h3 data-design-text-token="title-md" class="font-title text-title-md text-navy">Riwayat Konfirmasi</h3>
+        <div class="bg-surface border border-border rounded-lg p-3.5 flex items-center justify-between">
+          <div>
+            <p data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Sudah di lokasi aman</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">Gedung Serbaguna Merapi</p>
+          </div>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text tabular-nums">10.30 WIB</span>
+        </div>
+        <div class="bg-surface border border-border rounded-lg p-3.5 flex items-center justify-between">
+          <div>
+            <p data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Dalam perjalanan</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">Jl. Kaliurang KM 16</p>
+          </div>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text tabular-nums">09.55 WIB</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>

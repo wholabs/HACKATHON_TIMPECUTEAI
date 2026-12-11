@@ -10,12 +10,13 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { Icon } from "./icons";
+import { Icon, type IconName } from "./icons";
 import { MobileShell } from "./mobile-shell";
 import {
   MobileBottomNav,
   type MobileNavKey,
 } from "./mobile-bottom-nav";
+import { KentongMark } from "./brand";
 
 export type CitizenFeatureKey =
   | "peringatan"
@@ -121,6 +122,7 @@ type AuthUser = {
   email: string;
   name: string;
   role: "CITIZEN" | "AGENCY";
+  districtCode?: string | null;
 };
 
 type FeatureData = Record<string, unknown>;
@@ -171,8 +173,6 @@ function useApiData<T>(url: string) {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError(undefined);
 
     fetchJson<T>(url)
       .then((result) => {
@@ -197,6 +197,8 @@ function useApiData<T>(url: string) {
   }, [reloadKey, url]);
 
   const reload = useCallback(() => {
+    setLoading(true);
+    setError(undefined);
     setReloadKey((key) => key + 1);
   }, []);
 
@@ -231,7 +233,7 @@ function alertLevelLabel(level?: AlertItem["level"]) {
     case "WATCH":
       return "Waspada";
     default:
-      return "Informasi";
+      return "Belum tersedia";
   }
 }
 
@@ -374,15 +376,100 @@ function FeaturePageShell({
   const activeNav: MobileNavKey =
     featureNav?.activeFeature === "peta"
       ? "peta"
-      : featureNav?.activeFeature === "notifikasi"
-        ? "notifikasi"
-        : featureNav?.activeFeature === "profil"
-          ? "profil"
-          : "home";
+      : featureNav?.activeFeature === "evakuasi"
+        ? "evakuasi"
+        : featureNav?.activeFeature === "bantuan"
+          ? "bantuan"
+          : featureNav?.activeFeature === "profil"
+            ? "profil"
+            : "home";
 
   return (
-    <MobileShell className="bg-[#F8FAFC]">
-      <header className="flex h-[69px] shrink-0 items-center justify-between border-b border-[#E5E7EB] bg-white px-4 lg:h-[82px] lg:px-10">
+    <MobileShell className="kentong-mobile-app bg-[#F5F7FA] md:grid md:grid-cols-[198px_minmax(0,1fr)]">
+      <aside className="hidden border-r border-[#E8EDF3] bg-white px-4 py-6 md:flex md:flex-col">
+          <div className="mb-7 flex flex-col items-center text-center">
+            <KentongMark size={59} />
+            <div className="mt-1">
+              <p className="text-[17px] font-extrabold tracking-[-0.4px] text-[#172033]">
+                KENTONG
+              </p>
+              <p className="mt-0.5 text-[9px] font-semibold text-[#627188]">
+                Siap • Tanggap • Pulih
+              </p>
+            </div>
+          </div>
+          <nav aria-label="Navigasi desktop warga" className="flex flex-col gap-1">
+            {[
+              ["home", "Beranda", "home"],
+              ["peta", "Peta", "map"],
+              ["evakuasi", "Evakuasi", "walk"],
+              ["bantuan", "Bantuan", "shield"],
+              ["notifikasi", "Notifikasi", "bell"],
+              ["profil", "Profil", "person"],
+            ].map(([key, label, icon]) => {
+              const selected =
+                key === "home"
+                  ? activeNav === "home"
+                  : key === activeNav;
+              return (
+                <button
+                  className={`flex h-11 items-center gap-3 rounded-[12px] px-3 text-left text-[13px] transition ${
+                    selected
+                      ? "bg-[#FFF7DF] font-semibold text-[#17243B]"
+                      : "font-medium text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#17243B]"
+                  }`}
+                  key={key}
+                  onClick={() => {
+                    if (key === "home") featureNav?.onHome();
+                    if (key === "peta") featureNav?.onOpenFeature("peta");
+                    if (key === "evakuasi") featureNav?.onOpenFeature("evakuasi");
+                    if (key === "bantuan") featureNav?.onOpenFeature("bantuan");
+                    if (key === "notifikasi")
+                      featureNav?.onOpenFeature("notifikasi");
+                    if (key === "profil") featureNav?.onOpenFeature("profil");
+                  }}
+                  type="button"
+                >
+                  <Icon name={icon as IconName} size={20} />
+                  {label}
+                </button>
+              );
+            })}
+          </nav>
+          <button
+            aria-label="Buka panduan kesiapsiagaan"
+            className="group mt-auto overflow-hidden rounded-[16px] border border-[#E8EDF3] bg-[#F8FAFC] text-left transition hover:border-[#E9D38A]"
+            onClick={() => featureNav?.onOpenFeature("edukasi")}
+            type="button"
+          >
+            <span className="block p-3">
+              <span className="block text-[9px] font-bold uppercase tracking-[0.11em] text-[#A36A00]">
+                KESIAPSIAGAAN
+              </span>
+              <span className="mt-1.5 block text-[11px] font-bold text-[#17243B]">
+                Panduan keselamatan
+              </span>
+              <span className="mt-0.5 block text-[9px] leading-4 text-[#64748B]">
+                Ikuti informasi resmi dan tetap siaga.
+              </span>
+            </span>
+            <span className="relative block h-[72px]">
+              <Image
+                alt="Ilustrasi pemandangan Gunung Merapi"
+                className="object-cover object-[center_57%]"
+                fill
+                sizes="166px"
+                src="/kentong/merapi.png"
+              />
+              <span className="absolute inset-0 bg-gradient-to-t from-[#14243B]/65 via-[#14243B]/10 to-transparent" />
+              <span className="absolute bottom-1.5 right-2 rounded-full bg-[#14243B]/55 px-1.5 py-0.5 text-[7px] font-medium text-white/90">
+                Foto ilustrasi
+              </span>
+            </span>
+          </button>
+      </aside>
+      <div className="min-w-0 md:flex md:min-h-0 md:flex-col">
+      <header className="flex h-[69px] shrink-0 items-center justify-between border-b border-[#E8EDF3] bg-white px-4 lg:h-[82px] lg:bg-white/75 lg:px-6 lg:backdrop-blur-xl">
         <button
           aria-label="Kembali"
           className="flex size-10 items-center justify-center rounded-full text-[#172033]"
@@ -391,23 +478,33 @@ function FeaturePageShell({
         >
           <Icon name="arrow-left" size={22} />
         </button>
-        <h1 className="text-[17px] font-bold tracking-[-0.1px] text-[#172033]">
-          {title}
-        </h1>
-        {onRefresh ? (
-          <button
-            aria-label="Perbarui data"
-            className="flex size-10 items-center justify-center rounded-full text-[#172033]"
-            onClick={onRefresh}
-            type="button"
-          >
-            <Icon name="refresh" size={20} />
-          </button>
-        ) : (
-          <span className="size-10" />
-        )}
+        <div className="min-w-0 text-center md:text-left">
+          <p className="hidden text-[10px] font-bold uppercase tracking-[0.16em] text-[#627188] md:block">
+            Portal Warga
+          </p>
+          <h1 className="truncate text-[17px] font-bold tracking-[-0.1px] text-[#172033]">
+            {title}
+          </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="hidden h-8 items-center rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-3 text-[11px] font-semibold text-[#627188] md:flex">
+            Warga
+          </span>
+          {onRefresh ? (
+            <button
+              aria-label="Perbarui data"
+              className="flex size-10 items-center justify-center rounded-full text-[#172033]"
+              onClick={onRefresh}
+              type="button"
+            >
+              <Icon name="refresh" size={20} />
+            </button>
+          ) : (
+            <span className="size-10" />
+          )}
+        </div>
       </header>
-      <div className="kentong-scrollbar flex-1 overflow-y-auto px-4 pb-[82px] pt-4 sm:px-8 sm:pb-8 lg:px-12 lg:pb-12">
+      <div className="kentong-scrollbar relative z-[1] flex-1 overflow-y-auto px-4 pb-[82px] pt-4 sm:px-8 sm:pb-8 lg:px-6 lg:pb-8">
         <div className="mx-auto w-full max-w-[1184px]">{children}</div>
       </div>
       {featureNav && (
@@ -416,12 +513,13 @@ function FeaturePageShell({
           onNavigate={(key) => {
             if (key === "home") featureNav.onHome();
             if (key === "peta") featureNav.onOpenFeature("peta");
-            if (key === "notifikasi")
-              featureNav.onOpenFeature("notifikasi");
+            if (key === "evakuasi") featureNav.onOpenFeature("evakuasi");
+            if (key === "bantuan") featureNav.onOpenFeature("bantuan");
             if (key === "profil") featureNav.onOpenFeature("profil");
           }}
         />
       )}
+      </div>
     </MobileShell>
   );
 }
@@ -576,12 +674,7 @@ function PetaScreen({
   const [selectedPoint, setSelectedPoint] = useState<EvacuationPoint>();
   const bounds = geometryBounds(zones.data?.zones ?? [], points.data?.points ?? []);
   const zonePaths = zoneSvgPaths(zones.data?.zones ?? [], bounds);
-
-  useEffect(() => {
-    if (!selectedPoint && points.data?.points?.[0]) {
-      setSelectedPoint(points.data.points[0]);
-    }
-  }, [points.data, selectedPoint]);
+  const displayedPoint = selectedPoint ?? points.data?.points?.[0];
 
   const filteredPoints =
     points.data?.points?.filter((point) =>
@@ -600,13 +693,10 @@ function PetaScreen({
       {error && <ErrorState message={error} />}
 
       {!loading && !error && (
-        <div className="relative min-h-[700px] overflow-hidden rounded-[20px] border border-[#E5E7EB] bg-[#F1F5F9]">
-          <Image
-            alt="Peta bencana"
-            className="object-cover"
-            fill
-            sizes="(min-width:1024px) 1184px, 390px"
-            src="/kentong/peta-bencana.svg"
+        <div className="relative min-h-[560px] overflow-hidden rounded-[20px] border border-[#E5E7EB] bg-[#F1F5F9] md:min-h-[700px]">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[linear-gradient(0deg,transparent_24px,#DCE5EC_25px,transparent_26px),linear-gradient(90deg,transparent_24px,#DCE5EC_25px,transparent_26px)] bg-[size:26px_26px] opacity-55"
           />
 
           {activeLayer !== "Pengungsian" &&
@@ -631,6 +721,22 @@ function PetaScreen({
               </svg>
             )}
 
+          {zonePaths.length === 0 && filteredPoints.length === 0 && (
+            <div className="absolute inset-x-6 top-1/2 z-10 mx-auto max-w-[320px] -translate-y-1/2 rounded-[20px] border border-white bg-white/95 p-5 text-center shadow-[0_8px_24px_rgba(20,36,59,0.08)]">
+              <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-[#EAF1FF] text-[#3979D9]">
+                <Icon name="map" size={22} />
+              </span>
+              <h2 className="mt-3 text-[14px] font-bold text-[#14243B]">
+                Data peta resmi belum tersedia
+              </h2>
+              <p className="mt-1 text-[11px] leading-5 text-[#64748B]">
+                Zona bahaya dan lokasi evakuasi hanya ditampilkan setelah
+                geometri terverifikasi tersedia. Peta ini tidak menggambar
+                radius perkiraan.
+              </p>
+            </div>
+          )}
+
           <div className="absolute inset-x-0 top-0 z-10 p-3">
             <input
               className="h-[44px] w-full rounded-[20px] border border-[#E5E7EB] bg-white px-4 text-[14px] outline-none"
@@ -638,11 +744,11 @@ function PetaScreen({
               placeholder="Cari gunung api, desa, atau posko..."
               value={search}
             />
-            <div className="mt-2 flex gap-2 overflow-x-auto">
+            <div className="mt-2 grid grid-cols-2 gap-2 md:flex md:overflow-x-auto">
               {["Semua Lapisan", "Zona Bahaya", "Pengungsian", "Logistik"].map(
                 (layer) => (
                   <button
-                    className={`shrink-0 rounded-full px-3 py-2 text-[11px] font-semibold ${
+                    className={`min-h-10 w-full rounded-full px-3 py-2 text-[11px] font-semibold md:w-auto md:shrink-0 ${
                       activeLayer === layer
                         ? "bg-[#F5B800] text-[#172033]"
                         : "bg-white text-[#172033]"
@@ -660,27 +766,34 @@ function PetaScreen({
 
           {activeLayer !== "Zona Bahaya" &&
             activeLayer !== "Logistik" &&
-            filteredPoints.map((point, index) => (
-            <button
-              aria-label={point.name}
-              className={`absolute flex size-10 items-center justify-center rounded-full border-2 border-white text-white shadow ${
-                index % 3 === 0
-                  ? "bg-[#16A34A]"
-                  : index % 3 === 1
-                    ? "bg-[#2563EB]"
-                    : "bg-[#172033]"
-              }`}
-              key={point.id}
-              onClick={() => setSelectedPoint(point)}
-              style={{
-                left: `${18 + ((index * 27) % 64)}%`,
-                top: `${38 + ((index * 13) % 35)}%`,
-              }}
-              type="button"
-            >
-              <Icon name="location" size={18} />
-            </button>
-            ))}
+            filteredPoints.map((point, index) => {
+              const [x, y] = projectPoint(
+                [point.longitude, point.latitude],
+                bounds,
+              );
+              return (
+                <button
+                  aria-label={point.name}
+                  className={`absolute flex size-10 items-center justify-center rounded-full border-2 border-white text-white shadow ${
+                    point.status === "OPEN"
+                      ? "bg-[#16A34A]"
+                      : point.status === "FULL"
+                        ? "bg-[#DC2626]"
+                        : "bg-[#627188]"
+                  }`}
+                  key={point.id}
+                  onClick={() => setSelectedPoint(point)}
+                  style={{
+                    left: `calc(${(x / 390) * 100}% - 20px)`,
+                    top: `calc(${(y / 700) * 100}% - 20px)`,
+                  }}
+                  type="button"
+                >
+                  <Icon name="location" size={18} />
+                  <span className="sr-only">{index + 1}</span>
+                </button>
+              );
+            })}
 
           <div className="absolute bottom-3 left-3 right-3 z-10 rounded-[20px] bg-white/95 p-4 shadow-xl">
             <p className="text-[11px] font-semibold text-[#627188]">
@@ -689,12 +802,12 @@ function PetaScreen({
                 : "Belum ada peringatan aktif"}
             </p>
             <h2 className="mt-1 text-[15px] font-semibold text-[#172033]">
-              {selectedPoint?.name ??
+              {displayedPoint?.name ??
                 activeAlert?.title ??
                 "Belum ada lokasi tersedia"}
             </h2>
             <p className="mt-1 text-[12px] leading-5 text-[#627188]">
-              {selectedPoint?.address ??
+              {displayedPoint?.address ??
                 activeAlert?.body ??
                 "Data lokasi belum tersedia."}
             </p>
@@ -726,12 +839,6 @@ function EvakuasiScreen({
   const [selectedPoint, setSelectedPoint] = useState<EvacuationPoint>();
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState<string>();
-
-  useEffect(() => {
-    if (!selectedPoint && data?.points?.[0]) {
-      setSelectedPoint(data.points[0]);
-    }
-  }, [data, selectedPoint]);
 
   const point = selectedPoint ?? data?.points?.[0];
   const activeStay = summary.data?.evacuationStays?.[0];
@@ -1138,12 +1245,10 @@ function ReportScreen({
   const { data, loading, error, reload } = useApiData<{ reports: ReportItem[] }>(
     "/api/v1/reports",
   );
-  const [category, setCategory] = useState("Hujan abu");
-  const [description, setDescription] = useState(
-    "Hujan abu vulkanik tipis mulai turun di area Dusun Umbulharjo.",
-  );
-  const [location, setLocation] = useState("Kec. Cangkringan, Kab. Sleman");
-  const [urgency, setUrgency] = useState("Sedang");
+  const [category, setCategory] = useState("Lainnya");
+  const [description, setDescription] = useState("");
+  const [location, setLocation] = useState("");
+  const [urgency, setUrgency] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
 
@@ -1151,7 +1256,7 @@ function ReportScreen({
     string,
     { type: "EMERGENCY" | "CONDITION" | "AID_REQUEST"; title: string }
   > = {
-    Erupsi: { type: "EMERGENCY", title: "Erupsi Gunung Merapi" },
+    Erupsi: { type: "EMERGENCY", title: "Erupsi Gunung Api" },
     "Hujan abu": { type: "CONDITION", title: "Hujan Abu Vulkanik" },
     "Kerusakan fasilitas": {
       type: "CONDITION",
@@ -1372,8 +1477,8 @@ function AiScreen({ onBack }: { onBack: () => void }) {
 
       <section className="mt-4 rounded-[20px] border border-[#E5E7EB] bg-white p-4">
         <p className="text-[14px] leading-6 text-[#1F2937]">
-          Halo! Saya KENTONG AI. Apa yang bisa saya bantu terkait status Gunung
-          Merapi atau persiapan evakuasi?
+          Halo! Saya KENTONG AI. Apa yang bisa saya bantu terkait status gunung
+          api atau persiapan evakuasi?
         </p>
       </section>
 
@@ -1563,10 +1668,10 @@ function EducationScreen({ onBack }: { onBack: () => void }) {
       {error && <ErrorState message={error} />}
       {!loading && !error && (
         <div className="space-y-4">
-          <div className="flex gap-2 overflow-x-auto">
+          <div className="grid grid-cols-2 gap-2 md:flex md:overflow-x-auto">
             {categories.map((item) => (
               <button
-                className={`shrink-0 rounded-full px-4 py-2 text-[11px] font-semibold ${
+                className={`min-h-10 w-full rounded-full px-3 py-2 text-[11px] font-semibold md:w-auto md:shrink-0 md:px-4 ${
                   category === item
                     ? "bg-[#F5B800] text-[#172033]"
                     : "border border-[#E5E7EB] bg-white text-[#172033]"
@@ -1584,12 +1689,15 @@ function EducationScreen({ onBack }: { onBack: () => void }) {
             <article className="overflow-hidden rounded-[20px] border border-[#E5E7EB] bg-white">
               <div className="relative h-[176px]">
                 <Image
-                  alt={featured.title}
+                  alt="Ilustrasi distribusi bantuan"
                   className="object-cover"
                   fill
                   sizes="358px"
                   src="/kentong/bantuan-logistik.png"
                 />
+                <span className="absolute bottom-3 right-3 rounded-full bg-[#14243B]/70 px-2.5 py-1 text-[9px] font-semibold tracking-[0.08em] text-white">
+                  ILUSTRASI
+                </span>
               </div>
               <div className="p-4">
                 <div className="flex items-center justify-between">
@@ -1704,52 +1812,32 @@ function ProfileScreen({
           )}
 
           <section className="space-y-3">
-            <button
-              className="flex w-full items-center justify-between rounded-[20px] border border-[#E5E7EB] bg-white p-4 text-left"
-              type="button"
-            >
-              <span>
-                <span className="block text-[12px] text-[#627188]">
-                  Kontak Darurat
-                </span>
-                <span className="block text-[15px] font-semibold text-[#172033]">
-                  Siti Aminah • 0813-9021-4455
-                </span>
+            <div className="rounded-[20px] border border-[#E5E7EB] bg-white p-4">
+              <span className="block text-[12px] text-[#627188]">Role Akun</span>
+              <span className="mt-1 block text-[15px] font-semibold text-[#172033]">
+                Warga
               </span>
-              <Icon name="chevron-right" size={18} />
-            </button>
-            <button
-              className="flex w-full items-center justify-between rounded-[20px] border border-[#E5E7EB] bg-white p-4 text-left"
-              type="button"
-            >
-              <span>
-                <span className="block text-[12px] text-[#627188]">
-                  Informasi Keluarga
-                </span>
-                <span className="block text-[15px] font-semibold text-[#172033]">
-                  3 Anggota Keluarga Terdaftar
-                </span>
+            </div>
+            <div className="rounded-[20px] border border-[#E5E7EB] bg-white p-4">
+              <span className="block text-[12px] text-[#627188]">
+                Wilayah Pemantauan
               </span>
-              <Icon name="chevron-right" size={18} />
-            </button>
-            <button
-              className="flex w-full items-center justify-between rounded-[20px] border border-[#E5E7EB] bg-white p-4 text-left"
-              type="button"
-            >
-              <span>
-                <span className="block text-[12px] text-[#627188]">
-                  Riwayat Konfirmasi Keselamatan
-                </span>
-                <span className="block text-[15px] font-semibold text-[#172033]">
-                  {latestConfirmation?.status === "SAFE"
-                    ? "Sudah di Lokasi Aman"
-                    : latestConfirmation?.status === "NEEDS_ASSISTANCE"
-                      ? "Membutuhkan Bantuan"
-                      : "Belum Terkonfirmasi"}
-                </span>
+              <span className="mt-1 block text-[15px] font-semibold text-[#172033]">
+                {user?.districtCode ?? "Belum diatur"}
               </span>
-              <Icon name="chevron-right" size={18} />
-            </button>
+            </div>
+            <div className="rounded-[20px] border border-[#E5E7EB] bg-white p-4">
+              <span className="block text-[12px] text-[#627188]">
+                Riwayat Konfirmasi Keselamatan
+              </span>
+              <span className="mt-1 block text-[15px] font-semibold text-[#172033]">
+                {latestConfirmation?.status === "SAFE"
+                  ? "Sudah di Lokasi Aman"
+                  : latestConfirmation?.status === "NEEDS_ASSISTANCE"
+                    ? "Membutuhkan Bantuan"
+                    : "Belum Terkonfirmasi"}
+              </span>
+            </div>
           </section>
 
           <button
@@ -1760,70 +1848,6 @@ function ProfileScreen({
           >
             {loggingOut ? "Memproses..." : "Keluar Akun"}
           </button>
-        </div>
-      )}
-    </FeaturePageShell>
-  );
-}
-
-function GenericFeatureScreen({
-  feature,
-  onBack,
-}: {
-  feature: "profil";
-  onBack: () => void;
-}) {
-  const endpoint = "/api/v1/auth/me";
-  const title = "Profil Warga";
-  const { data, loading, error, reload } = useApiData<FeatureData>(endpoint);
-
-  const items = Object.values(data ?? {})
-    .find(Array.isArray)
-    ?.filter(isRecord)
-    .slice(0, 8)
-    .map((item) => ({
-      title: String(
-        item.title ??
-          item.name ??
-          item.email ??
-          item.category ??
-          "Informasi",
-      ),
-      detail: String(
-        item.body ??
-          item.content ??
-          item.description ??
-          item.role ??
-          item.status ??
-          "",
-      ),
-    }));
-
-  return (
-    <FeaturePageShell title={title} onBack={onBack} onRefresh={reload}>
-      {loading && <LoadingState />}
-      {error && <ErrorState message={error} />}
-      {!loading && !error && (
-        <div className="space-y-3">
-          {items && items.length > 0 ? (
-            items.map((item, index) => (
-              <article
-                className="rounded-[20px] border border-[#E5E7EB] bg-white p-4"
-                key={`${item.title}-${index}`}
-              >
-                <h2 className="text-[15px] font-semibold text-[#172033]">
-                  {item.title}
-                </h2>
-                {item.detail && (
-                  <p className="mt-1 text-[12px] leading-5 text-[#627188]">
-                    {item.detail}
-                  </p>
-                )}
-              </article>
-            ))
-          ) : (
-            <EmptyState message="Belum ada data untuk fitur ini." />
-          )}
         </div>
       )}
     </FeaturePageShell>

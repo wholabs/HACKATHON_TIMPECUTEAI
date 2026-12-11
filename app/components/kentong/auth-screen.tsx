@@ -20,15 +20,17 @@ type AuthResponse = {
 };
 
 export function AuthScreen({
+  initialMode = "login",
   onBack,
   onSubmit,
 }: {
+  initialMode?: AuthMode;
   onBack: () => void;
   onSubmit: (user: AuthUser) => void;
 }) {
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(true);
-  const [mode, setMode] = useState<AuthMode>("login");
+  const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [registerRole, setRegisterRole] = useState<"CITIZEN" | "AGENCY">("CITIZEN");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -38,6 +40,8 @@ export function AuthScreen({
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
     const name = String(form.get("name") ?? "").trim();
+    const agencyInviteCode = String(form.get("agencyInviteCode") ?? "").trim();
+    const districtCode = String(form.get("districtCode") ?? "").trim();
 
     setSubmitting(true);
     setError(undefined);
@@ -46,7 +50,14 @@ export function AuthScreen({
       const payload =
         mode === "login"
           ? { email, password }
-          : { name, email, password, role: "CITIZEN" };
+          : {
+              name,
+              email,
+              password,
+              role: registerRole,
+              districtCode: districtCode || undefined,
+              ...(registerRole === "AGENCY" ? { agencyInviteCode } : {}),
+            };
       const response = await fetch(
         mode === "login"
           ? "/api/v1/auth/login"
@@ -175,26 +186,68 @@ export function AuthScreen({
 
           <form className="mt-4 space-y-3" onSubmit={handleSubmit}>
             {mode === "register" && (
-              <label className="block">
-                <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.1px] text-[#172033]">
-                  Nama Lengkap
-                </span>
-                <span className="relative block">
-                  <Icon
-                    className="absolute left-[14px] top-[13px] text-[#627188]"
-                    name="person"
-                    size={20}
-                  />
+              <>
+                <label className="block">
+                  <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.1px] text-[#172033]">
+                    Nama Lengkap
+                  </span>
+                  <span className="relative block">
+                    <Icon
+                      className="absolute left-[14px] top-[13px] text-[#627188]"
+                      name="person"
+                      size={20}
+                    />
+                    <input
+                      autoComplete="name"
+                      className="h-[46px] w-full rounded-[12px] border border-[#E5E7EB] bg-white pl-[41px] pr-4 text-[14px] text-[#1F2937] outline-none focus:border-[#F5B800]"
+                      name="name"
+                      placeholder="Nama sesuai identitas"
+                      required
+                      type="text"
+                    />
+                  </span>
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.1px] text-[#172033]">
+                    Wilayah/Kode Kecamatan
+                  </span>
                   <input
-                    autoComplete="name"
-                    className="h-[46px] w-full rounded-[12px] border border-[#E5E7EB] bg-white pl-[41px] pr-4 text-[14px] text-[#1F2937] outline-none focus:border-[#F5B800]"
-                    name="name"
-                    placeholder="Budi Santoso"
-                    required
+                    className="h-[46px] w-full rounded-[12px] border border-[#E5E7EB] bg-white px-4 text-[14px] text-[#1F2937] outline-none focus:border-[#F5B800]"
+                    name="districtCode"
+                    placeholder="Contoh: SLEMAN"
                     type="text"
                   />
-                </span>
-              </label>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["CITIZEN", "AGENCY"] as const).map((role) => (
+                    <button
+                      className={`h-[42px] rounded-[10px] border text-[12px] font-semibold ${
+                        registerRole === role
+                          ? "border-[#F5B800] bg-[#FFF9E8] text-[#172033]"
+                          : "border-[#E5E7EB] bg-white text-[#627188]"
+                      }`}
+                      key={role}
+                      onClick={() => setRegisterRole(role)}
+                      type="button"
+                    >
+                      {role === "CITIZEN" ? "Warga" : "Instansi"}
+                    </button>
+                  ))}
+                </div>
+                {registerRole === "AGENCY" && (
+                  <label className="block">
+                    <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.1px] text-[#172033]">
+                      Kode Undangan Instansi
+                    </span>
+                    <input
+                      className="h-[46px] w-full rounded-[12px] border border-[#E5E7EB] bg-white px-4 text-[14px] text-[#1F2937] outline-none focus:border-[#F5B800]"
+                      name="agencyInviteCode"
+                      required
+                      type="password"
+                    />
+                  </label>
+                )}
+              </>
             )}
 
             <label className="block">
@@ -210,8 +263,8 @@ export function AuthScreen({
                 <input
                   autoComplete="username"
                   className="h-[46px] w-full rounded-[12px] border border-[#E5E7EB] bg-white pl-[41px] pr-4 text-[14px] text-[#1F2937] outline-none focus:border-[#F5B800]"
-                  defaultValue="budi.santoso@warga.id"
                   name="email"
+                  placeholder="nama@email.com"
                   required
                   type="email"
                 />
@@ -250,34 +303,6 @@ export function AuthScreen({
               </span>
             </label>
 
-            {mode === "login" && (
-              <div className="flex h-6 items-center justify-between text-[12px]">
-                <label className="flex items-center gap-2 text-[#1F2937]">
-                  <input
-                    checked={remember}
-                    className="sr-only"
-                    onChange={(event) => setRemember(event.target.checked)}
-                    type="checkbox"
-                  />
-                  <span
-                    className={`flex size-[18px] items-center justify-center rounded-[5px] border ${
-                      remember
-                        ? "border-[#F5B800] bg-[#F5B800] text-[#172033]"
-                        : "border-[#E5E7EB] bg-white"
-                    }`}
-                  >
-                    {remember && <Icon name="check" size={13} />}
-                  </span>
-                  Ingat saya
-                </label>
-                <button
-                  className="font-semibold text-[#172033] underline decoration-[#F5B800] decoration-2 underline-offset-2"
-                  type="button"
-                >
-                  Lupa kata sandi?
-                </button>
-              </div>
-            )}
 
             {error && (
               <p
@@ -309,6 +334,11 @@ export function AuthScreen({
         </p>
         <button
           className="flex h-8 items-center gap-1.5 rounded-full bg-[#172033] px-4 text-[12px] font-semibold text-white"
+          onClick={() => {
+            setMode("register");
+            setRegisterRole("AGENCY");
+            setError(undefined);
+          }}
           type="button"
         >
           <Icon name="shield" size={16} />

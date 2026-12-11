@@ -19,6 +19,9 @@ Base URL: `https://vsi.esdm.go.id/data`.
 - Request harus memiliki timeout. Jangan melakukan polling lebih cepat dari
   batas tiga detik yang ditetapkan spesifikasi KENTONG; sinkronisasi terjadwal
   lebih sesuai daripada login/request dari setiap pengguna.
+- KENTONG hanya menegakkan jeda minimum tiga detik yang ditetapkan spesifikasi
+  proyek. Jangan mengarang batas request per menit atau per hari; ikuti batas
+  resmi penyedia dan teruskan respons `429`/`Retry-After`.
 
 ## Endpoint resmi dan pemetaan fitur
 
@@ -160,3 +163,41 @@ sumbernya.
 - Data AI harus berasal dari snapshot tersinkronisasi dan disertai waktu
   pembaruan. Tanpa provider AI/edukasi resmi yang dikonfigurasi, fitur tersebut
   belum dapat dianggap aktif.
+
+## Status verifikasi lingkungan saat ini
+
+Pada pemeriksaan 11 Desember 2026, PostgreSQL dapat diakses dan satu
+`POST /api/cron/magma` terautentikasi menyelesaikan sinkronisasi dengan status
+`SUCCESS`: 16 dari 16 endpoint MAGMA v2 berhasil dan tersimpan sebagai
+snapshot. API lookup publik `/api/v1/magma/location` juga membalas HTTP `200`
+dengan `source: MAGMA_ESDM_PUBLIC_LOCATION` dan `fetchedAt`.
+
+Dashboard internal `/api/dashboard` membalas HTTP `200`, melaporkan
+`syncStatus: SUCCESS`, `lastSyncedAt: 2026-12-11T16:04:34.176Z`, dan
+`stale: false`. Token MAGMA server yang tersedia diterima pada sinkronisasi
+tersebut. Upaya login stakeholder sebelumnya pernah membalas HTTP `401`;
+keberhasilan token saat ini tidak membuktikan kredensial login dapat
+diperbarui. Jika token perlu diterbitkan ulang dan login kembali ditolak,
+operator harus memeriksa kredensial resmi dan akses yang diizinkan MAGMA.
+
+## Bukti verifikasi API eksternal dan internal
+
+- Sinkronisasi nyata ke seluruh 16 endpoint MAGMA v2 membalas HTTP `200`,
+  menyimpan 16 resource dan 16 status endpoint `SUCCESS`; kuota per menit/hari
+  yang sebelumnya diasumsikan tanpa dasar resmi telah dihapus.
+- Lookup lokasi publik MAGMA membalas HTTP `200`; proxy KENTONG mengembalikan
+  sumber eksternal dan waktu pengambilan aktual.
+- Dashboard internal membaca snapshot hasil sinkronisasi, memiliki
+  `lastSyncedAt`, dan tidak stale pada saat verifikasi.
+- Endpoint MAGMA publik untuk daftar layer dan feed CAP sebelumnya membalas
+  HTTP `200`.
+- Pembuatan zona dan peringatan melalui API KENTONG membalas HTTP `422` tanpa
+  snapshot MAGMA yang sah; aplikasi tidak membuat zona/peringatan palsu.
+- API internal Warga dan Instansi untuk ringkasan, laporan, keselamatan,
+  evakuasi, bantuan, pemulihan, edukasi, notifikasi, dan profil diuji dengan
+  sesi autentikasi serta role yang sesuai.
+- Worker notifikasi membalas HTTP `200` dengan status sukses tanpa antrean
+  yang gagal pada pemeriksaan.
+- Konfigurasi Firebase Web membalas HTTP `200`.
+- AI chat membalas HTTP `503` sampai provider AI dan
+  `AI_API_URL`/`AI_API_KEY`/`AI_MODEL` dikonfigurasi.

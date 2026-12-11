@@ -3,8 +3,9 @@
 import Image from "next/image";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AgencyBottomNav, type AgencyNavKey } from "./agency-bottom-nav";
-import { Icon } from "./icons";
+import { Icon, type IconName } from "./icons";
 import { MobileShell } from "./mobile-shell";
+import { KentongMark } from "./brand";
 
 export type AgencyFeatureKey =
   | "command"
@@ -126,10 +127,6 @@ type VolcanoMonitoring = {
 
 type FeatureData = Record<string, unknown>;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
   const rawBody = await response.text();
@@ -158,8 +155,6 @@ function useApiData<T>(url: string) {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError(undefined);
 
     fetchJson<T>(url)
       .then((result) => {
@@ -184,6 +179,8 @@ function useApiData<T>(url: string) {
   }, [reloadKey, url]);
 
   const reload = useCallback(() => {
+    setLoading(true);
+    setError(undefined);
     setReloadKey((key) => key + 1);
   }, []);
 
@@ -248,6 +245,19 @@ function activityBadgeClass(level: number | null) {
   return "bg-[#F1F5F9] text-[#627188]";
 }
 
+function alertLevelLabel(level?: AlertItem["level"]) {
+  switch (level) {
+    case "EVACUATE":
+      return "Awas";
+    case "WARNING":
+      return "Siaga";
+    case "WATCH":
+      return "Waspada";
+    default:
+      return "Belum tersedia";
+  }
+}
+
 function LoadingState() {
   return (
     <p className="rounded-[16px] bg-white px-4 py-3 text-[13px] text-[#627188]">
@@ -275,19 +285,6 @@ function EmptyState({ message }: { message: string }) {
   );
 }
 
-function agencyNavKey(feature: AgencyFeatureKey): AgencyNavKey {
-  if (feature === "peringatan" || feature === "zona" || feature === "evakuasi") {
-    return "peringatan";
-  }
-  if (feature === "bantuan" || feature === "cakupan" || feature === "pemulihan") {
-    return "logistik";
-  }
-  if (feature === "monitoring" || feature === "edukasi") {
-    return "analitik";
-  }
-  return "dashboard";
-}
-
 function AgencyPageShell({
   title,
   onBack,
@@ -308,36 +305,95 @@ function AgencyPageShell({
   children: ReactNode;
 }) {
   return (
-    <MobileShell className="bg-[#F8FAFC]">
+    <MobileShell className="bg-[#F8FAFC] md:grid md:grid-cols-[190px_minmax(0,1fr)]">
+      <aside className="hidden border-r border-[#E5E7EB] bg-[#172033] px-5 py-8 text-white md:flex md:flex-col">
+        <div className="mb-8 flex items-center gap-3">
+          <KentongMark size={38} />
+          <div>
+            <p className="text-[18px] font-extrabold tracking-[-0.4px]">
+              KENTONG
+            </p>
+            <p className="mt-0.5 text-[10px] font-semibold text-[#F5B800]">
+              Portal Instansi
+            </p>
+          </div>
+        </div>
+        <nav aria-label="Navigasi desktop instansi" className="flex flex-col gap-2">
+          {[
+            ["dashboard", "Command Center", "home"],
+            ["peringatan", "Peringatan", "megaphone"],
+            ["logistik", "Logistik", "shield"],
+            ["analitik", "MAGMA & Analitik", "map"],
+          ].map(([key, label, icon]) => (
+            <button
+              className={`flex h-12 items-center gap-3 rounded-[14px] px-4 text-left text-[13px] ${
+                active === key
+                  ? "bg-[#F5B800] font-semibold text-[#172033]"
+                  : "font-medium text-white/75 hover:bg-white/10"
+              }`}
+              key={key}
+              onClick={() => onNavigate(key as AgencyNavKey)}
+              type="button"
+            >
+              <Icon name={icon as IconName} size={20} />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="mt-auto rounded-[18px] border border-white/10 p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#F5B800]">
+            Sistem
+          </p>
+          <p className="mt-2 text-[12px] leading-5 text-white/70">
+            Sinkronisasi dan distribusi terpantau dari pusat operasi.
+          </p>
+        </div>
+      </aside>
+      <div className="min-w-0 md:flex md:min-h-0 md:flex-col">
       <header className="flex h-[72px] shrink-0 items-center justify-between bg-[#172033] px-4 lg:h-[82px] lg:px-10">
-        <button
-          aria-label="Kembali"
-          className="flex size-10 items-center justify-center rounded-full text-white"
-          onClick={onBack}
-          type="button"
-        >
-          {backIcon ?? <Icon name="arrow-left" size={22} />}
-        </button>
-        <h1 className="text-[17px] font-bold tracking-[-0.1px] text-white">
-          {title}
-        </h1>
-        {onRefresh ? (
+        {title === "Command Center" ? (
+          <span className="size-10" />
+        ) : (
           <button
-            aria-label="Perbarui data"
+            aria-label="Kembali"
             className="flex size-10 items-center justify-center rounded-full text-white"
-            onClick={onRefresh}
+            onClick={onBack}
             type="button"
           >
-            {refreshIcon ?? <Icon name="refresh" size={20} />}
+            {backIcon ?? <Icon name="arrow-left" size={22} />}
           </button>
-        ) : (
-          <span className="size-10" />
         )}
+        <div className="min-w-0 text-center md:text-left">
+          <p className="hidden text-[10px] font-bold uppercase tracking-[0.16em] text-[#F5B800] md:block">
+            Pusat Operasional
+          </p>
+          <h1 className="truncate text-[17px] font-bold tracking-[-0.1px] text-white">
+            {title}
+          </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="hidden h-8 items-center rounded-full border border-white/10 bg-white/5 px-3 text-[11px] font-semibold text-white/75 md:flex">
+            Instansi
+          </span>
+          {onRefresh ? (
+            <button
+              aria-label="Perbarui data"
+              className="flex size-10 items-center justify-center rounded-full text-white"
+              onClick={onRefresh}
+              type="button"
+            >
+              {refreshIcon ?? <Icon name="refresh" size={20} />}
+            </button>
+          ) : (
+            <span className="size-10" />
+          )}
+        </div>
       </header>
       <div className="kentong-scrollbar flex-1 overflow-y-auto px-4 pb-[82px] pt-4 sm:px-8 lg:px-12 lg:pb-12">
         <div className="mx-auto w-full max-w-[1184px]">{children}</div>
       </div>
       <AgencyBottomNav active={active} onNavigate={onNavigate} />
+      </div>
     </MobileShell>
   );
 }
@@ -345,9 +401,11 @@ function AgencyPageShell({
 function CommandCenterScreen({
   name,
   onOpenFeature,
+  onLogout,
 }: {
   name: string;
   onOpenFeature: (feature: AgencyFeatureKey) => void;
+  onLogout: () => void;
 }) {
   const summary = useApiData<AgencySummary>("/api/v1/agency/summary");
   const coverage = useApiData<{
@@ -355,15 +413,52 @@ function CommandCenterScreen({
   }>("/api/v1/agency/aid-coverage");
   const alerts = useApiData<{ alerts: AlertItem[] }>("/api/v1/alerts");
   const reports = useApiData<{ reports: CitizenReport[] }>("/api/v1/reports");
+  const confirmations = useApiData<{
+    confirmations: SafetyConfirmation[];
+  }>("/api/v1/safety-confirmations");
+  const dashboard = useApiData<{
+    stale?: boolean;
+    syncStatus?: string;
+  }>("/api/dashboard");
   const loading =
-    summary.loading || coverage.loading || alerts.loading || reports.loading;
+    summary.loading ||
+    coverage.loading ||
+    alerts.loading ||
+    reports.loading ||
+    confirmations.loading ||
+    dashboard.loading;
   const error =
-    summary.error ?? coverage.error ?? alerts.error ?? reports.error;
+    summary.error ??
+    coverage.error ??
+    alerts.error ??
+    reports.error ??
+    confirmations.error ??
+    dashboard.error;
   const aidRemaining =
     coverage.data?.coverage?.reduce(
       (total, item) => total + item.remaining,
       0,
     ) ?? 0;
+  const activeAlert = alerts.data?.alerts?.[0];
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string>();
+
+  async function logout() {
+    setLoggingOut(true);
+    setLogoutError(undefined);
+    try {
+      await fetchJson("/api/v1/auth/logout", { method: "POST" });
+      onLogout();
+    } catch (requestError) {
+      setLogoutError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Keluarga akun gagal.",
+      );
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   return (
     <AgencyPageShell
@@ -388,18 +483,47 @@ function CommandCenterScreen({
               {name} • Penanganan bencana vulkanik terpadu
             </p>
           </div>
-          <span className="rounded-full bg-[#16A34A] px-3 py-1 text-[11px] font-semibold">
-            Live
+          <span
+            className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+              dashboard.data?.stale ||
+              dashboard.data?.syncStatus === "FAILED" ||
+              dashboard.data?.syncStatus === "NOT_SYNCED" ||
+              !dashboard.data
+                ? "bg-[#F59E0B] text-[#172033]"
+                : "bg-[#16A34A] text-white"
+            }`}
+          >
+            {dashboard.data?.stale ||
+            dashboard.data?.syncStatus === "FAILED" ||
+            dashboard.data?.syncStatus === "NOT_SYNCED" ||
+            !dashboard.data
+              ? "Tidak sinkron"
+              : "Sinkron"}
           </span>
         </div>
+        <div className="mt-3 flex justify-end">
+          <button
+            className="rounded-full border border-white/20 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-60"
+            disabled={loggingOut}
+            onClick={() => void logout()}
+            type="button"
+          >
+            {loggingOut ? "Memproses..." : "Keluar"}
+          </button>
+        </div>
+        {logoutError && (
+          <p className="mt-2 rounded-[12px] bg-[#FEE2E2] px-3 py-2 text-[12px] text-[#DC2626]">
+            {logoutError}
+          </p>
+        )}
         {loading && <LoadingState />}
         {error && <ErrorState message={error} />}
         {!loading && !error && (
           <div className="mt-5 grid grid-cols-3 gap-2">
             {[
-              ["Terdampak", summary.data?.registeredCitizens ?? 0],
+              ["Warga Terdaftar", summary.data?.registeredCitizens ?? 0],
+              ["Pengungsi", summary.data?.occupiedPeople ?? 0],
               ["Posko", summary.data?.evacuationSites ?? 0],
-              ["Aman", Math.max(0, (summary.data?.registeredCitizens ?? 0) - (summary.data?.occupiedPeople ?? 0))],
             ].map(([label, value]) => (
               <div
                 className="rounded-[16px] bg-white p-3 text-center text-[#172033]"
@@ -419,9 +543,11 @@ function CommandCenterScreen({
           onClick={() => onOpenFeature("warga")}
           type="button"
         >
-          <span className="text-[12px] text-[#627188]">Belum Konfirmasi</span>
+          <span className="text-[12px] text-[#627188]">Butuh Bantuan</span>
           <span className="mt-1 block text-[22px] font-bold text-[#DC2626]">
-            {summary.data?.registeredCitizens ?? 0}
+            {confirmations.data?.confirmations?.filter(
+              (item) => item.status === "NEEDS_ASSISTANCE",
+            ).length ?? 0}
           </span>
         </button>
         <button
@@ -439,10 +565,12 @@ function CommandCenterScreen({
       <section className="mt-4 rounded-[20px] border border-[#E5E7EB] bg-white p-4">
         <div className="flex items-center justify-between">
           <h2 className="text-[15px] font-semibold text-[#172033]">
-            Status Gunung Merapi
+            Status Gunung Api
           </h2>
           <span className="rounded-full bg-[#FFF3C4] px-3 py-1 text-[11px] font-semibold text-[#92400E]">
-            Level II • Waspada
+            {activeAlert
+              ? alertLevelLabel(activeAlert.level)
+              : "Belum tersedia"}
           </span>
         </div>
         <p className="mt-2 text-[12px] text-[#627188]">
@@ -625,7 +753,9 @@ function MonitoringScreen({
               Daftar Gunung Api Terpantau
             </h2>
             <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
-              {volcanoes.data?.volcanoes?.length ? (
+              {volcanoes.error ? (
+                <ErrorState message={volcanoes.error} />
+              ) : volcanoes.data?.volcanoes?.length ? (
                 volcanoes.data.volcanoes.map((volcano, index) => (
                   <article
                     className={`flex flex-col gap-2 rounded-[20px] bg-white shadow-[0px_1px_1px_#0000000d] ${
@@ -702,8 +832,21 @@ function AlertManagementScreen({
   const { data, loading, error, reload } = useApiData<{ alerts: AlertItem[] }>(
     "/api/v1/alerts",
   );
-  const [title, setTitle] = useState("Peringatan Hujan Abu");
-  const [body, setBody] = useState("Hujan abu vulkanik terdeteksi.");
+  const volcanoes = useApiData<{
+    volcanoes: Array<{ code: string; name: string }>;
+  }>("/api/v1/volcanoes");
+  const [volcanoCode, setVolcanoCode] = useState("");
+  const sourceEndpoint = "/api/v2/volcano/list/status";
+  const source = useApiData<{
+    contentHash?: string;
+    sourceUpdatedAt?: string | null;
+  }>(
+    `/api/v1/magma/resources?endpoint=${encodeURIComponent(sourceEndpoint)}`,
+  );
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [officialSourceUrl, setOfficialSourceUrl] = useState("");
+  const [officialRecommendation, setOfficialRecommendation] = useState("");
   const [level, setLevel] = useState<AlertItem["level"]>("WATCH");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
@@ -713,16 +856,23 @@ function AlertManagementScreen({
     setSubmitting(true);
     setMessage(undefined);
     try {
+      if (!source.data?.contentHash) {
+        throw new Error(
+          "Snapshot MAGMA untuk sumber peringatan belum tersedia. Jalankan sinkronisasi terlebih dahulu.",
+        );
+      }
+      if (!volcanoCode) {
+        throw new Error("Pilih gunung api dari data MAGMA.");
+      }
       await fetchJson("/api/v1/alerts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          volcanoCode: "MERAPI",
-          sourceEndpoint: "/api/v2/volcano/list/status",
-          sourceHash: "0".repeat(64),
-          officialSourceUrl: "https://www.esdm.go.id/",
-          officialRecommendation:
-            "Ikuti arahan BPBD dan PVMBG serta hindari radius bahaya.",
+          volcanoCode,
+          sourceEndpoint,
+          sourceHash: source.data.contentHash,
+          officialSourceUrl,
+          officialRecommendation,
           title,
           body,
           level,
@@ -789,6 +939,28 @@ function AlertManagementScreen({
               Buat Peringatan Baru
             </h2>
             <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
+              Gunung api
+              <select
+                className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                onChange={(event) => setVolcanoCode(event.target.value)}
+                required
+                value={volcanoCode}
+              >
+                <option value="">Pilih gunung api</option>
+                {volcanoes.data?.volcanoes?.map((volcano) => (
+                  <option key={volcano.code} value={volcano.code}>
+                    {volcano.name} ({volcano.code})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="mt-3 rounded-[12px] bg-[#FFF9E8] px-3 py-2 text-[11px] leading-5 text-[#92400E]">
+              Sumber snapshot: {source.data?.contentHash ? "tersedia" : "belum tersedia"}
+              {source.data?.sourceUpdatedAt
+                ? ` • pembaruan sumber ${source.data.sourceUpdatedAt}`
+                : ""}
+            </p>
+            <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
               Judul
               <input
                 className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
@@ -804,6 +976,28 @@ function AlertManagementScreen({
                 onChange={(event) => setBody(event.target.value)}
                 required
                 value={body}
+              />
+            </label>
+            <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
+              URL sumber resmi
+              <input
+                className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                onChange={(event) => setOfficialSourceUrl(event.target.value)}
+                placeholder="https://..."
+                required
+                type="url"
+                value={officialSourceUrl}
+              />
+            </label>
+            <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
+              Rekomendasi resmi
+              <textarea
+                className="mt-2 min-h-[96px] w-full resize-none rounded-[12px] border border-[#E5E7EB] p-3 text-[14px]"
+                onChange={(event) =>
+                  setOfficialRecommendation(event.target.value)
+                }
+                required
+                value={officialRecommendation}
               />
             </label>
             <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
@@ -857,22 +1051,15 @@ function ZoneManagementScreen({
   const { data, loading, error, reload } = useApiData<{ zones: HazardZone[] }>(
     "/api/v1/hazard-zones",
   );
-  const [name, setName] = useState("Zona Bahaya Merapi");
-  const [sourceUrl, setSourceUrl] = useState("https://bpbd.jogjaprov.go.id/");
-  const [geometry, setGeometry] = useState(
-    JSON.stringify({
-      type: "Polygon",
-      coordinates: [
-        [
-          [110.38, -7.52],
-          [110.48, -7.52],
-          [110.48, -7.42],
-          [110.38, -7.42],
-          [110.38, -7.52],
-        ],
-      ],
-    }),
-  );
+  const volcanoes = useApiData<{
+    volcanoes: Array<{ code: string; name: string }>;
+  }>("/api/v1/volcanoes");
+  const [name, setName] = useState("");
+  const [volcanoCode, setVolcanoCode] = useState("");
+  const [sourceAuthority, setSourceAuthority] = useState("");
+  const [sourceTitle, setSourceTitle] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [geometry, setGeometry] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
 
@@ -887,10 +1074,10 @@ function ZoneManagementScreen({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          volcanoCode: "MERAPI",
+          volcanoCode,
           geometryGeoJson,
-          sourceAuthority: "BPBD DIY",
-          sourceTitle: "Peta Zona Bahaya Merapi",
+          sourceAuthority,
+          sourceTitle,
           sourceUrl,
         }),
       });
@@ -964,6 +1151,40 @@ function ZoneManagementScreen({
               />
             </label>
             <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
+              Gunung api
+              <select
+                className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                onChange={(event) => setVolcanoCode(event.target.value)}
+                required
+                value={volcanoCode}
+              >
+                <option value="">Pilih gunung api</option>
+                {volcanoes.data?.volcanoes?.map((volcano) => (
+                  <option key={volcano.code} value={volcano.code}>
+                    {volcano.name} ({volcano.code})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
+              Otoritas sumber
+              <input
+                className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                onChange={(event) => setSourceAuthority(event.target.value)}
+                required
+                value={sourceAuthority}
+              />
+            </label>
+            <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
+              Judul dokumen sumber
+              <input
+                className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                onChange={(event) => setSourceTitle(event.target.value)}
+                required
+                value={sourceTitle}
+              />
+            </label>
+            <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
               URL sumber resmi
               <input
                 className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
@@ -1018,9 +1239,11 @@ function EvacuationManagementScreen({
   const { data, loading, error, reload } = useApiData<{
     points: EvacuationPoint[];
   }>("/api/v1/evacuation-points");
-  const [name, setName] = useState("Posko Merapi");
-  const [address, setAddress] = useState("Jl. Kaliurang");
-  const [capacity, setCapacity] = useState("500");
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
+  const [capacity, setCapacity] = useState("");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
 
@@ -1035,8 +1258,8 @@ function EvacuationManagementScreen({
         body: JSON.stringify({
           name,
           address,
-          latitude: -7.46,
-          longitude: 110.43,
+          latitude: Number(latitude),
+          longitude: Number(longitude),
           capacity: Number(capacity),
           status: "OPEN",
         }),
@@ -1123,6 +1346,30 @@ function EvacuationManagementScreen({
                 value={address}
               />
             </label>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <label className="block text-[12px] font-semibold text-[#172033]">
+                Latitude
+                <input
+                  className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                  onChange={(event) => setLatitude(event.target.value)}
+                  required
+                  step="any"
+                  type="number"
+                  value={latitude}
+                />
+              </label>
+              <label className="block text-[12px] font-semibold text-[#172033]">
+                Longitude
+                <input
+                  className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                  onChange={(event) => setLongitude(event.target.value)}
+                  required
+                  step="any"
+                  type="number"
+                  value={longitude}
+                />
+              </label>
+            </div>
             <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
               Kapasitas
               <input
@@ -1258,8 +1505,12 @@ function AidManagementScreen({
   const distributions = useApiData<{ distributions: Array<{ id: string; status: string; quantity: number }> }>(
     "/api/v1/aid-distributions",
   );
-  const [item, setItem] = useState("Masker N95");
-  const [quantity, setQuantity] = useState("100");
+  const [item, setItem] = useState("");
+  const [quantity, setQuantity] = useState("");
+  const [unit, setUnit] = useState("");
+  const [priority, setPriority] = useState<
+    "LOW" | "MEDIUM" | "HIGH" | "URGENT"
+  >("MEDIUM");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
 
@@ -1274,8 +1525,8 @@ function AidManagementScreen({
         body: JSON.stringify({
           item,
           quantity: Number(quantity),
-          unit: "paket",
-          priority: "HIGH",
+          unit,
+          priority,
         }),
       });
       setMessage("Kebutuhan bantuan berhasil dibuat.");
@@ -1360,6 +1611,37 @@ function AidManagementScreen({
                 type="number"
                 value={quantity}
               />
+            </label>
+            <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
+              Satuan
+              <input
+                className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                onChange={(event) => setUnit(event.target.value)}
+                placeholder="contoh: paket, kg, liter"
+                required
+                value={unit}
+              />
+            </label>
+            <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
+              Prioritas
+              <select
+                className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                onChange={(event) =>
+                  setPriority(
+                    event.target.value as
+                      | "LOW"
+                      | "MEDIUM"
+                      | "HIGH"
+                      | "URGENT",
+                  )
+                }
+                value={priority}
+              >
+                <option value="LOW">Rendah</option>
+                <option value="MEDIUM">Sedang</option>
+                <option value="HIGH">Tinggi</option>
+                <option value="URGENT">Kritis</option>
+              </select>
             </label>
             {message && (
               <p
@@ -1543,11 +1825,9 @@ function EducationManagementScreen({
   const { data, loading, error, reload } = useApiData<{
     articles: EducationArticle[];
   }>("/api/v1/education");
-  const [title, setTitle] = useState("Panduan Isi Tas Siaga");
-  const [category, setCategory] = useState("Kesiapsiagaan");
-  const [content, setContent] = useState(
-    "Siapkan air minum, makanan tahan lama, masker N95, senter, P3K, dan dokumen penting.",
-  );
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState("");
+  const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
 
@@ -1679,7 +1959,13 @@ function EducationManagementScreen({
   );
 }
 
-export function AgencyApp({ name }: { name: string }) {
+export function AgencyApp({
+  name,
+  onLogout,
+}: {
+  name: string;
+  onLogout: () => void;
+}) {
   const [feature, setFeature] = useState<AgencyFeatureKey>("command");
 
   const onNavigate = (key: AgencyNavKey) => {
@@ -1694,7 +1980,11 @@ export function AgencyApp({ name }: { name: string }) {
   switch (feature) {
     case "command":
       return (
-        <CommandCenterScreen name={name} onOpenFeature={setFeature} />
+        <CommandCenterScreen
+          name={name}
+          onOpenFeature={setFeature}
+          onLogout={onLogout}
+        />
       );
     case "monitoring":
       return (

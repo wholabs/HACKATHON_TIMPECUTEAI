@@ -170,6 +170,16 @@ model MagmaSyncRun {
   @@index([startedAt])
 }
 
+model MagmaUsage {
+  id           Int       @id @default(1)
+  minuteWindow DateTime?
+  minuteCount  Int       @default(0)
+  dayWindow    DateTime?
+  dayCount     Int       @default(0)
+  lastRequestAt DateTime?
+  updatedAt    DateTime  @updatedAt
+}
+
 model MagmaSyncLock {
   id        Int      @id @default(1)
   owner     String?

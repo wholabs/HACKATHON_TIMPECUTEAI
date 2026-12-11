@@ -1,0 +1,209 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Peta Bencana — KENTONG</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#F5B800',
+        'on-primary': '#172033',
+        'bright-yellow': '#FFD84D',
+        'soft-yellow': '#FFF3C4',
+        'on-soft-yellow': '#402D00',
+        'pale-yellow': '#FFF9E8',
+        'navy': '#172033',
+        'on-navy': '#FFFFFF',
+        'primary-text': '#1F2937',
+        'secondary-text': '#64748B',
+        'background': '#F8FAFC',
+        'on-background': '#1F2937',
+        'surface': '#FFFFFF',
+        'on-surface': '#1F2937',
+        'surface-variant': '#F1F5F9',
+        'on-surface-variant': '#475569',
+        'border': '#E5E7EB',
+        'outline': '#CBD5E1',
+        'danger': '#DC2626',
+        'on-danger': '#FFFFFF',
+        'danger-soft': '#FEF2F2',
+        'on-danger-soft': '#991B1B',
+        'alert-orange': '#EA580C',
+        'on-alert-orange': '#212121',
+        'alert-orange-soft': '#FFF7ED',
+        'on-alert-orange-soft': '#9A3412',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-soft': '#FFFBEB',
+        'on-warning-soft': '#92400E',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'success-soft': '#F0FDF4',
+        'on-success-soft': '#166534',
+        'info': '#2563EB',
+        'on-info': '#FFFFFF',
+        'info-soft': '#EFF6FF',
+        'on-info-soft': '#1E40AF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[884px] flex justify-center" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="w-full max-w-[393px] md:max-w-3xl lg:max-w-5xl md:mx-auto md:border-x md:border-border min-h-[884px] bg-background flex flex-col relative overflow-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top Bar -->
+    <header class="bg-surface px-gutter-lg py-3 border-b border-border flex items-center justify-between z-20">
+      <a href="../03-citizen-dashboard/CitizenDashboard.html" aria-label="Kembali" class="w-9 h-9 rounded-full flex items-center justify-center text-navy hover:bg-pale-yellow">
+        <span class="material-symbols-outlined text-[22px]">arrow_back</span>
+      </a>
+      <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-navy">Peta Bencana</h1>
+      <button type="button" aria-label="Pilih Lapisan Peta" class="w-9 h-9 rounded-full bg-pale-yellow text-navy flex items-center justify-center">
+        <span class="material-symbols-outlined text-[20px]">layers</span>
+      </button>
+    </header>
+
+    <!-- Search Bar Floating Overlay -->
+    <div class="px-gutter-lg pt-3 z-20 absolute top-14 inset-x-0">
+      <div class="bg-surface border border-border rounded-md shadow-sm flex items-center px-3 py-2 gap-2">
+        <span class="material-symbols-outlined text-[20px] text-secondary-text" aria-hidden="true">search</span>
+        <input type="search" placeholder="Cari gunung, posko, atau desa..." class="w-full border-none p-0 text-body-md text-primary-text placeholder:text-secondary-text focus:ring-0 bg-transparent">
+      </div>
+    </div>
+
+    <!-- Interactive Geographic Map Canvas (SVG Terrain + Hazard Zones + Markers) -->
+    <main class="relative flex-1 min-h-[540px] bg-surface-variant overflow-hidden">
+      <svg viewBox="0 0 393 560" class="w-full h-full object-cover absolute inset-0" aria-label="Peta Zona Bahaya Gunung Merapi">
+        <!-- Terrain base -->
+        <rect width="393" height="560" fill="#DDE7D5"></rect>
+        <!-- Forest & valley contours -->
+        <path d="M0,120 Q120,80 220,140 T393,100 L393,560 L0,560 Z" fill="#CFE0C3"></path>
+        <path d="M0,260 Q140,210 260,290 T393,240 L393,560 L0,560 Z" fill="#C2D7B4"></path>
+        <!-- Roads & rivers -->
+        <path d="M40,560 C80,440 130,380 196,240 C240,150 310,90 360,20" stroke="#FFFFFF" stroke-width="4" fill="none" stroke-opacity="0.8"></path>
+        <path d="M196,240 C150,310 110,360 75,445" stroke="#F5B800" stroke-width="4" stroke-dasharray="6 4" fill="none"></path>
+        <path d="M196,240 C250,310 290,370 315,435" stroke="#F5B800" stroke-width="4" stroke-dasharray="6 4" fill="none"></path>
+
+        <!-- Hazard Zones Concentric Rings -->
+        <circle cx="196" cy="215" r="145" fill="#F5B800" fill-opacity="0.18" stroke="#D97706" stroke-width="1.5" stroke-dasharray="4 3"></circle>
+        <circle cx="196" cy="215" r="102" fill="#EA580C" fill-opacity="0.22" stroke="#EA580C" stroke-width="1.5"></circle>
+        <circle cx="196" cy="215" r="58" fill="#DC2626" fill-opacity="0.32" stroke="#DC2626" stroke-width="2"></circle>
+      </svg>
+
+      <!-- Map Markers -->
+      <!-- Volcano Center Marker -->
+      <div class="absolute left-[176px] top-[196px] w-10 h-10 rounded-full bg-danger text-on-danger border-2 border-surface shadow-md flex items-center justify-center">
+        <span class="material-symbols-outlined text-[20px]">volcano</span>
+      </div>
+      <!-- Assembly Point (Green) -->
+      <div class="absolute left-[56px] top-[424px] w-8 h-8 rounded-full bg-success text-on-navy border-2 border-surface shadow-md flex items-center justify-center" title="Titik Kumpul Sumberadi">
+        <span class="material-symbols-outlined text-[16px]">groups</span>
+      </div>
+      <!-- Refugee Shelter (Blue) -->
+      <div class="absolute left-[296px] top-[416px] w-8 h-8 rounded-full bg-info text-on-info border-2 border-surface shadow-md flex items-center justify-center" title="Posko Pengungsian Merapi">
+        <span class="material-symbols-outlined text-[16px]">home_health</span>
+      </div>
+      <!-- Aid Distribution Point (Primary Yellow) -->
+      <div class="absolute left-[276px] top-[140px] w-8 h-8 rounded-full bg-primary text-on-primary border-2 border-surface shadow-md flex items-center justify-center" title="Posko Bantuan Logistik">
+        <span class="material-symbols-outlined text-[16px]">inventory_2</span>
+      </div>
+
+      <!-- Floating Map Legend (Bottom Left) -->
+      <div class="absolute left-3 bottom-4 bg-surface/95 border border-border rounded-md p-2.5 shadow-sm flex flex-col gap-1.5 text-label-sm">
+        <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-danger"></span><span class="text-navy">Zona Bahaya</span></div>
+        <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-success"></span><span class="text-navy">Titik Kumpul</span></div>
+        <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-info"></span><span class="text-navy">Pengungsian</span></div>
+        <div class="flex items-center gap-2"><span class="w-3 h-0.5 bg-primary"></span><span class="text-navy">Jalur Evakuasi</span></div>
+        <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-primary"></span><span class="text-navy">Posko Bantuan</span></div>
+      </div>
+
+      <!-- Current Location Button (Bottom Right) -->
+      <button type="button" aria-label="Lokasi Saya" class="absolute right-3 bottom-4 w-11 h-11 rounded-full bg-surface border border-border shadow-md flex items-center justify-center text-navy hover:bg-pale-yellow">
+        <span class="material-symbols-outlined text-[22px]">my_location</span>
+      </button>
+    </main>
+
+    <!-- Bottom Information Sheet -->
+    <section class="bg-surface border-t border-border rounded-t-xl px-gutter-lg py-4 shadow-sm z-20">
+      <div class="w-10 h-1 rounded-full bg-outline mx-auto mb-3"></div>
+      <div class="flex items-center gap-3">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrB9I7jDiOSU6MwbH5TCYiACNTu1Z_mgyKdvBqTFOsZSC_odQ6Ud_pfwdL2a_LNGs9RAMg5C0ZoOZ245qndhu0gR-IJ7VpT_lNNAvnJhlug-nLd0biuYYjYdJ1q3dd6ZGbG4mhlrIana6Z_W8pMM8yEgqxUm9DrCySC4z4S4ivbV3KgRfRYuUUlcdgUH0K066AEXtZvUNuVAV5DUFfR9yFYaSVoJC7Kb7j7TKCnEb2JyUddzgP1NCQ" alt="Gunung Merapi" class="w-16 h-16 rounded-md object-cover shrink-0">
+        <div class="flex-1 min-w-0">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-navy">Gunung Merapi</h2>
+          <div class="flex items-center gap-1.5 mt-0.5">
+            <span class="w-2 h-2 rounded-full bg-warning"></span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">Aktif • Level II (Waspada)</span>
+          </div>
+          <a href="../06-evacuation-info/EvacuationInfo.html" class="inline-flex items-center gap-1 mt-1.5 font-label text-label-md text-navy bg-soft-yellow px-2.5 py-1 rounded-full hover:bg-primary transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Lihat Rute Evakuasi</span>
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+
+</body></html>

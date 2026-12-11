@@ -1,0 +1,194 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laporan Darurat — KENTONG</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#F5B800',
+        'on-primary': '#172033',
+        'bright-yellow': '#FFD84D',
+        'soft-yellow': '#FFF3C4',
+        'on-soft-yellow': '#402D00',
+        'pale-yellow': '#FFF9E8',
+        'navy': '#172033',
+        'on-navy': '#FFFFFF',
+        'primary-text': '#1F2937',
+        'secondary-text': '#64748B',
+        'background': '#F8FAFC',
+        'on-background': '#1F2937',
+        'surface': '#FFFFFF',
+        'on-surface': '#1F2937',
+        'surface-variant': '#F1F5F9',
+        'on-surface-variant': '#475569',
+        'border': '#E5E7EB',
+        'outline': '#CBD5E1',
+        'danger': '#DC2626',
+        'on-danger': '#FFFFFF',
+        'danger-soft': '#FEF2F2',
+        'on-danger-soft': '#991B1B',
+        'alert-orange': '#EA580C',
+        'on-alert-orange': '#212121',
+        'alert-orange-soft': '#FFF7ED',
+        'on-alert-orange-soft': '#9A3412',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-soft': '#FFFBEB',
+        'on-warning-soft': '#92400E',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'success-soft': '#F0FDF4',
+        'on-success-soft': '#166534',
+        'info': '#2563EB',
+        'on-info': '#FFFFFF',
+        'info-soft': '#EFF6FF',
+        'on-info-soft': '#1E40AF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[884px] flex justify-center" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="w-full max-w-[393px] md:max-w-3xl lg:max-w-5xl md:mx-auto md:border-x md:border-border min-h-[884px] bg-background flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <header class="bg-surface px-gutter-lg py-3.5 border-b border-border flex items-center justify-between sticky top-0 z-20">
+      <a href="../03-citizen-dashboard/CitizenDashboard.html" aria-label="Kembali" class="w-9 h-9 rounded-full flex items-center justify-center text-navy hover:bg-pale-yellow">
+        <span class="material-symbols-outlined text-[22px]">arrow_back</span>
+      </a>
+      <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-navy">Laporan Darurat</h1>
+      <div class="w-9"></div>
+    </header>
+
+    <main class="px-gutter-lg py-4 flex flex-col gap-4">
+      <!-- Report Form -->
+      <form class="bg-surface border border-border rounded-lg p-4 shadow-sm flex flex-col gap-4">
+        <div>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-navy block mb-2">Kategori Kejadian</span>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="px-3 py-1.5 rounded-full bg-primary text-on-primary font-label text-label-sm">Hujan abu</button>
+            <button type="button" class="px-3 py-1.5 rounded-full bg-surface-variant text-on-surface-variant hover:bg-pale-yellow font-label text-label-sm">Erupsi</button>
+            <button type="button" class="px-3 py-1.5 rounded-full bg-surface-variant text-on-surface-variant hover:bg-pale-yellow font-label text-label-sm">Kerusakan fasilitas</button>
+            <button type="button" class="px-3 py-1.5 rounded-full bg-surface-variant text-on-surface-variant hover:bg-pale-yellow font-label text-label-sm">Warga butuh pertolongan</button>
+            <button type="button" class="px-3 py-1.5 rounded-full bg-surface-variant text-on-surface-variant hover:bg-pale-yellow font-label text-label-sm">Kebutuhan darurat</button>
+            <button type="button" class="px-3 py-1.5 rounded-full bg-surface-variant text-on-surface-variant hover:bg-pale-yellow font-label text-label-sm">Lainnya</button>
+          </div>
+        </div>
+
+        <label class="flex flex-col gap-1.5">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-navy">Deskripsi Situasi</span>
+          <textarea rows="3" placeholder="Jelaskan kondisi di lokasi secara singkat..." class="w-full px-3.5 py-2.5 rounded-md bg-surface border border-border text-primary-text placeholder:text-secondary-text font-body text-body-md focus:border-primary focus:ring-2 focus:ring-soft-yellow">Terjadi hujan abu tipis di Dusun Kaliurang Timur, jarak pandang sekitar 50 meter.</textarea>
+        </label>
+
+        <div>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-navy block mb-1.5">Unggah Foto Kondisi</span>
+          <button type="button" class="w-full py-5 px-4 rounded-md border-2 border-dashed border-border bg-background hover:bg-pale-yellow flex flex-col items-center gap-1.5 text-secondary-text hover:text-navy transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[26px]">add_a_photo</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Ambil Foto atau Pilih dari Galeri</span>
+          </button>
+        </div>
+
+        <label class="flex flex-col gap-1.5">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-navy">Lokasi Kejadian</span>
+          <div class="relative flex items-center">
+            <span class="material-symbols-outlined text-[20px] text-primary absolute left-3" style="font-variation-settings: &#39;FILL&#39; 1;">location_on</span>
+            <input type="text" value="Dusun Kaliurang Timur, Pakem, Sleman" class="w-full pl-10 pr-3.5 py-2.5 rounded-md bg-surface border border-border text-primary-text font-body text-body-md focus:border-primary focus:ring-2 focus:ring-soft-yellow">
+          </div>
+        </label>
+
+        <div>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-navy block mb-1.5">Tingkat Urgensi</span>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" class="py-2 rounded-md border border-border text-on-surface-variant font-label text-label-md">Sedang</button>
+            <button type="button" class="py-2 rounded-md bg-soft-yellow border border-primary text-navy font-label text-label-md">Tinggi</button>
+            <button type="button" class="py-2 rounded-md border border-danger/40 text-danger font-label text-label-md">Kritis</button>
+          </div>
+        </div>
+
+        <button type="button" class="w-full py-3.5 px-5 rounded-md bg-primary text-on-primary hover:bg-bright-yellow transition-colors duration-state-change shadow-sm font-label text-label-lg mt-1">
+          <span data-design-text-token="label-lg">Kirim Laporan Darurat</span>
+        </button>
+      </form>
+
+      <!-- Report Tracking Status -->
+      <section class="flex flex-col gap-2">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-navy">Status Pelacakan Laporan</h2>
+        <div class="bg-surface border border-border rounded-lg p-3.5 shadow-sm flex items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-secondary-text tabular-nums">#KTG-2025-884</span>
+              <span class="px-2 py-0.5 rounded-full bg-soft-yellow text-on-soft-yellow font-label text-label-sm">Diverifikasi BPBD</span>
+            </div>
+            <p data-design-text-token="title-sm" class="font-title text-title-sm text-navy mt-1">Kebutuhan Masker N95 • Hargobinangun</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text tabular-nums">Dikirim 10 Des 2025 • 08.40 WIB</p>
+          </div>
+          <span class="material-symbols-outlined text-secondary-text">chevron_right</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>

@@ -17,6 +17,7 @@ import {
 } from "@/lib/magma/volcano";
 import { getPrisma } from "@/lib/prisma";
 import { getFirebaseWebConfig } from "@/lib/notifications";
+import { reserveMagmaRequest } from "@/lib/magma/rate-limit";
 
 const prisma = () => getPrisma();
 const knownMagmaEndpoints = new Set<string>(
@@ -561,6 +562,69 @@ async function activateAlert(alertId: string, actor: AuthUser) {
 
 async function handleGet(request: Request, path: string[]) {
   const route = path.join("/");
+
+  if (route === "magma/location") {
+    const url = new URL(request.url);
+    const latitude = Number(url.searchParams.get("lat"));
+    const longitude = Number(url.searchParams.get("lng"));
+    if (
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      return Response.json(
+        { message: "Parameter lat dan lng harus berupa koordinat valid." },
+        { status: 400 },
+      );
+    }
+
+    const baseUrl =
+      process.env.MAGMA_API_BASE_URL ?? "https://vsi.esdm.go.id/data";
+    try {
+      await reserveMagmaRequest();
+      const response = await fetch(
+        `${baseUrl.replace(/\/+$/, "")}/api/public/geohazard/my-location?lat=${encodeURIComponent(latitude)}&lng=${encodeURIComponent(longitude)}`,
+        {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: AbortSignal.timeout(15_000),
+        },
+      );
+      if (!response.ok) {
+        const headers = new Headers();
+        const retryAfter = response.headers.get("Retry-After");
+        if (retryAfter) headers.set("Retry-After", retryAfter);
+        return Response.json(
+          {
+            message: `MAGMA publik membalas HTTP ${response.status}.`,
+          },
+          {
+            status: response.status === 429 ? 429 : 502,
+            headers,
+          },
+        );
+      }
+      const payload = await response.json();
+      return Response.json({
+        source: "MAGMA_ESDM_PUBLIC_LOCATION",
+        fetchedAt: new Date().toISOString(),
+        payload,
+      });
+    } catch (error) {
+      return Response.json(
+        {
+          message:
+            error instanceof Error
+              ? `MAGMA publik tidak dapat diakses: ${error.message}`
+              : "MAGMA publik tidak dapat diakses.",
+        },
+        { status: 503 },
+      );
+    }
+  }
 
   if (route === "magma/resources") return getMagmaResources(request);
   if (route === "magma/changes") return getMagmaChanges(request);

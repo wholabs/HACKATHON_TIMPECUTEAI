@@ -1,0 +1,189 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edukasi Bencana — KENTONG</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#F5B800',
+        'on-primary': '#172033',
+        'bright-yellow': '#FFD84D',
+        'soft-yellow': '#FFF3C4',
+        'on-soft-yellow': '#402D00',
+        'pale-yellow': '#FFF9E8',
+        'navy': '#172033',
+        'on-navy': '#FFFFFF',
+        'primary-text': '#1F2937',
+        'secondary-text': '#64748B',
+        'background': '#F8FAFC',
+        'on-background': '#1F2937',
+        'surface': '#FFFFFF',
+        'on-surface': '#1F2937',
+        'surface-variant': '#F1F5F9',
+        'on-surface-variant': '#475569',
+        'border': '#E5E7EB',
+        'outline': '#CBD5E1',
+        'danger': '#DC2626',
+        'on-danger': '#FFFFFF',
+        'danger-soft': '#FEF2F2',
+        'on-danger-soft': '#991B1B',
+        'alert-orange': '#EA580C',
+        'on-alert-orange': '#212121',
+        'alert-orange-soft': '#FFF7ED',
+        'on-alert-orange-soft': '#9A3412',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-soft': '#FFFBEB',
+        'on-warning-soft': '#92400E',
+        'success': '#16A34A',
+        'on-success': '#272727',
+        'success-soft': '#F0FDF4',
+        'on-success-soft': '#166534',
+        'info': '#2563EB',
+        'on-info': '#FFFFFF',
+        'info-soft': '#EFF6FF',
+        'on-info-soft': '#1E40AF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[884px] flex justify-center" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="w-full max-w-[393px] md:max-w-3xl lg:max-w-5xl md:mx-auto md:border-x md:border-border min-h-[884px] bg-background flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <header class="bg-surface px-gutter-lg py-3.5 border-b border-border flex items-center justify-between sticky top-0 z-20">
+      <a href="../03-citizen-dashboard/CitizenDashboard.html" aria-label="Kembali" class="w-9 h-9 rounded-full flex items-center justify-center text-navy hover:bg-pale-yellow">
+        <span class="material-symbols-outlined text-[22px]">arrow_back</span>
+      </a>
+      <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-navy">Edukasi Bencana</h1>
+      <button type="button" aria-label="Cari Artikel" class="w-9 h-9 rounded-full flex items-center justify-center text-navy hover:bg-pale-yellow">
+        <span class="material-symbols-outlined text-[20px]">search</span>
+      </button>
+    </header>
+
+    <main class="px-gutter-lg py-4 flex flex-col gap-4">
+      <!-- Category Pills -->
+      <div class="flex items-center gap-2 overflow-x-auto pb-1">
+        <button type="button" class="px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-label text-label-sm shrink-0">Kesiapsiagaan</button>
+        <button type="button" class="px-3.5 py-1.5 rounded-full bg-surface border border-border text-on-surface-variant font-label text-label-sm shrink-0">Sebelum Erupsi</button>
+        <button type="button" class="px-3.5 py-1.5 rounded-full bg-surface border border-border text-on-surface-variant font-label text-label-sm shrink-0">Saat Erupsi</button>
+        <button type="button" class="px-3.5 py-1.5 rounded-full bg-surface border border-border text-on-surface-variant font-label text-label-sm shrink-0">Setelah Erupsi</button>
+        <button type="button" class="px-3.5 py-1.5 rounded-full bg-surface border border-border text-on-surface-variant font-label text-label-sm shrink-0">Evakuasi</button>
+        <button type="button" class="px-3.5 py-1.5 rounded-full bg-surface border border-border text-on-surface-variant font-label text-label-sm shrink-0">Pemulihan</button>
+      </div>
+
+      <!-- Featured Educational Content -->
+      <article class="bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrBdJTfyltf_NFWUZc4lUGTItTjMvXDu-nWwI7izjg_f98wuBqgTU3LI0kXtzZZiZTery4zy6LBt-5jiXpR9eHFpc5hTn53ihd7JpmsiLZgDarO9D_nTlqe7_ICQRryYwljPg5HEEpMUWx9mZgMod-EiJhkFXYW4nCZgXiZ2zODeo5EltH5YPfGrnwtDRCXXJ9StQX-1pFiV6Fs7df_6ARieMNeC1nxuE11DaijnTe-rNGuao5Uqrg" alt="Perlengkapan Tas Siaga Bencana" class="w-full h-44 object-cover">
+        <div class="p-4 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-0.5 rounded-full bg-soft-yellow text-on-soft-yellow font-label text-label-sm">Kesiapsiagaan</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text tabular-nums">4 mnt baca</span>
+          </div>
+          <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-navy">Panduan Lengkap Menyiapkan Tas Siaga Bencana Keluarga</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-secondary-text">
+            Daftar barang esensial untuk bertahan selama 72 jam pertama saat proses evakuasi gunung berapi berlangsung.
+          </p>
+          <a href="#artikel-detail" class="inline-flex items-center gap-1 font-label text-label-md text-navy pt-1">
+            <span>Baca Selengkapnya</span>
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+      </article>
+
+      <!-- Article List -->
+      <section class="flex flex-col gap-2.5">
+        <h3 data-design-text-token="title-md" class="font-title text-title-md text-navy">Artikel Terbaru</h3>
+        <article class="bg-surface border border-border rounded-lg p-3 shadow-sm flex items-center gap-3">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrArYJSPgbJclYEtHbWzOOL6IC456dyYMJH7VdsOoZm6WPaFDXA8hmn0-FWdznCgminJx7YFojKvkjlJ0pTNtFXHUKBOukqr6Gt3ow9ZJKiz1gv3WPSFIlKbF-A48PPINcxsKewNkFpcSI2CWJBYTtI86J7o9Qre5T2pncRxgVJG3Blhk27C-zyreqbtr06ydRGjNirjppjQRQ5FmNqTY1MuQ8eLO9PaxVPPSSX7q6spIflF5z7G" alt="Keluarga memakai masker saat hujan abu" class="w-20 h-20 rounded-md object-cover shrink-0">
+          <div class="flex-1 min-w-0 flex flex-col gap-1">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-alert-orange-soft">Saat Erupsi • 3 mnt baca</span>
+            <h4 data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Cara Melindungi Pernapasan Saat Hujan Abu Vulkanik</h4>
+          </div>
+        </article>
+
+        <article class="bg-surface border border-border rounded-lg p-3 shadow-sm flex items-center gap-3">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDEXR17Gh7pp2TGd4DlnvRIyT_0vN34-7Jow-XOemCquANyx8aCn645lpPMArF5XIvyHBIgnkMf3nac67KFhyOiXPvHwcLngeI3wXifzPNygxGZ9VQX9x5mGmu24edhIip3WxdjGmvh2Y74vb8c9Py5DJhT2-Yu3512eXSNlMJIJQ2AK5gS4XoG6IpJJL_25Uxr2qFvixw0koBLPmVwWQqOnB52x6f2GgTYXE2ROuQIFa3ERQsQzTzobUs" alt="Jalur dan posko evakuasi" class="w-20 h-20 rounded-md object-cover shrink-0">
+          <div class="flex-1 min-w-0 flex flex-col gap-1">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-success-soft">Evakuasi • 5 mnt baca</span>
+            <h4 data-design-text-token="title-sm" class="font-title text-title-sm text-navy">Prosedur Evakuasi Aman Bagi Lansia dan Anak-anak</h4>
+          </div>
+        </article>
+      </section>
+
+      <!-- Article Detail Preview -->
+      <section id="artikel-detail" class="bg-pale-yellow border border-soft-yellow rounded-lg p-4 flex flex-col gap-2">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-soft-yellow uppercase">Ringkasan Panduan</span>
+        <h3 data-design-text-token="title-md" class="font-title text-title-md text-navy">Isi Wajib Tas Siaga Bencana</h3>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-primary-text">
+          1. Air minum kemasan (3 liter/orang) &amp; makanan siap saji. 2. Masker N95 &amp; kacamata pelindung debu. 3. Obat pribadi &amp; kotak P3K. 4. Senter, peluit, powerbank, dan salinan KK/KTP dalam map kedap air.
+        </p>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>
