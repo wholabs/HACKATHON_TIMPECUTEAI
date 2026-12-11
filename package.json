@@ -10,6 +10,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "db:seed": "tsx prisma/seed.ts",
+    "magma:token": "node scripts/obtain-magma-token.js",
     "test": "tsx --test tests/magma-core.test.ts tests/auth-core.test.ts tests/api-utils.test.ts"
   },
   "dependencies": {

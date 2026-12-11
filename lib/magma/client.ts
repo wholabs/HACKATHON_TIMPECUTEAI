@@ -85,6 +85,27 @@ async function requestNewToken(
 }
 
 export async function getMagmaAccessToken() {
+  const configuredToken = process.env.MAGMA_ACCESS_TOKEN?.trim();
+  if (configuredToken) {
+    const payload = configuredToken.split(".")[1];
+    if (payload) {
+      try {
+        const decoded = JSON.parse(
+          Buffer.from(
+            payload.replace(/-/g, "+").replace(/_/g, "/"),
+            "base64",
+          ).toString("utf8"),
+        ) as { exp?: number };
+        if (!(decoded.exp && decoded.exp * 1000 <= Date.now())) {
+          return configuredToken;
+        }
+      } catch {
+        // The provider token may not be a JWT; use it as configured.
+        return configuredToken;
+      }
+    }
+  }
+
   const config = getConfig();
   const prisma = getPrisma();
 

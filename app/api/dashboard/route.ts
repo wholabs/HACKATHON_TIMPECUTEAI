@@ -72,6 +72,7 @@ export async function GET() {
       errors,
       lastSyncedAt,
       syncStatus: latestRun?.status ?? "NOT_SYNCED",
+      latestRunError: latestRun?.error ?? null,
       stale,
     });
   } catch (error) {

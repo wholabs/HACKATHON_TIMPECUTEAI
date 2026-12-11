@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AgencyApp } from "./components/kentong/agency-feature-screen";
 import { AuthScreen } from "./components/kentong/auth-screen";
 import { HomeScreen } from "./components/kentong/home-screen";
 import { SplashScreen } from "./components/kentong/splash-screen";
@@ -65,7 +66,18 @@ export default function KentongApp() {
   }
 
   if (screen === "home") {
-    return <HomeScreen name={user?.name ?? "Warga"} />;
+    if (user?.role === "AGENCY") {
+      return <AgencyApp name={user.name} />;
+    }
+    return (
+      <HomeScreen
+        name={user?.name ?? "Warga"}
+        onLogout={() => {
+          setUser(undefined);
+          setScreen("splash");
+        }}
+      />
+    );
   }
 
   return <SplashScreen onContinue={() => setScreen("auth")} />;
