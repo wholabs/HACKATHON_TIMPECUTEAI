@@ -1,26 +1,80 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f8fafc;
+  --foreground: #172033;
+  --navy: #172033;
+  --brand-yellow: #f5b800;
+  --white: #ffffff;
+  --primary-text: #1f2937;
+  --secondary-text: #627188;
+  --border: #e5e7eb;
+  --success: #16a34a;
+  --success-soft: #dcfce7;
+  --danger: #dc2626;
+  --danger-soft: #fee2e2;
+  --info: #2563eb;
+  --info-soft: #dbeafe;
+  --warning-soft: #fff3c4;
+  --warning-light: #fff9e8;
+  --gray-soft: #f1f5f9;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-plus-jakarta-sans);
+  --font-mono: var(--font-source-code-pro);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-plus-jakarta-sans), Arial, sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.kentong-phone {
+  width: 100%;
+  min-height: 100svh;
+  background: var(--white);
+}
+
+@media (min-width: 640px) {
+  body {
+    overflow: hidden;
+    background:
+      radial-gradient(circle at top, #fff7d7 0, transparent 35%),
+      #e8edf3;
+  }
+
+  .kentong-phone {
+    width: 100%;
+    max-width: none;
+    height: 100svh;
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .kentong-phone {
+    min-height: 760px;
+  }
+}
+
+.kentong-scrollbar {
+  scrollbar-width: none;
+}
+
+.kentong-scrollbar::-webkit-scrollbar {
+  display: none;
 }

@@ -1,5 +1,5 @@
-import Dashboard from "./dashboard";
+import KentongApp from "./kentong-app";
 
 export default function Home() {
-  return <Dashboard />;
+  return <KentongApp />;
 }
