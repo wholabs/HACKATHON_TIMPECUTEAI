@@ -235,6 +235,31 @@ export function HomeScreen({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [activeFeature, setActiveFeature] = useState<CitizenFeatureKey>();
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string>();
+
+  async function logout() {
+    setLoggingOut(true);
+    setLogoutError(undefined);
+    try {
+      const response = await fetch("/api/v1/auth/logout", { method: "POST" });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as {
+          message?: string;
+        };
+        throw new Error(body.message ?? "Gagal mengakhiri sesi.");
+      }
+      onLogout();
+    } catch (requestError) {
+      setLogoutError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Gagal mengakhiri sesi.",
+      );
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -447,13 +472,19 @@ export function HomeScreen({
               </span>
             </div>
           </div>
+          {logoutError && (
+            <p className="mb-2 rounded-[10px] bg-[#FEE2E2] px-3 py-2 text-[11px] text-[#DC2626]" role="alert">
+              {logoutError}
+            </p>
+          )}
           <button
             className="flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-[12px] border border-[#E8EDF3] bg-white text-[11px] font-semibold text-[#203A5B] transition hover:border-[#FFC928] hover:bg-[#FFF9E8]"
-            onClick={onLogout}
+            disabled={loggingOut}
+            onClick={() => void logout()}
             type="button"
           >
             <Icon name="logout" size={16} />
-            Keluar
+            {loggingOut ? "Keluar..." : "Keluar"}
           </button>
         </div>
       </aside>

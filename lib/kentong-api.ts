@@ -712,6 +712,9 @@ async function handleGet(request: Request, path: string[]) {
     if ("response" in auth) return auth.response;
     const reports = await prisma().citizenReport.findMany({
       where: auth.user.role === "AGENCY" ? undefined : { authorId: auth.user.id },
+      ...(auth.user.role === "AGENCY"
+        ? { include: { aidNeed: { select: { id: true } } } }
+        : {}),
       orderBy: { createdAt: "desc" },
     });
     return Response.json({ reports });
@@ -720,8 +723,8 @@ async function handleGet(request: Request, path: string[]) {
     const auth = await authenticate(request, UserRole.AGENCY);
     if ("response" in auth) return auth.response;
     const confirmations = await prisma().safetyConfirmation.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 500,
+      distinct: ["userId"],
+      orderBy: [{ userId: "asc" }, { createdAt: "desc" }],
     });
     return Response.json({ confirmations });
   }

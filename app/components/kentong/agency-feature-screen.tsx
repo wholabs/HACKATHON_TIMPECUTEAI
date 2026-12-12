@@ -66,6 +66,8 @@ type EvacuationPoint = {
   id: string;
   name: string;
   address: string;
+  latitude: number;
+  longitude: number;
   capacity: number;
   status: "OPEN" | "FULL" | "CLOSED";
   occupancy: number;
@@ -204,10 +206,12 @@ type CitizenReport = {
   status: string;
   type: string;
   createdAt: string;
+  aidNeed?: { id: string } | null;
 };
 
 type SafetyConfirmation = {
   id: string;
+  userId: string;
   status: "SAFE" | "NEEDS_ASSISTANCE";
   note?: string | null;
   createdAt: string;
@@ -288,8 +292,6 @@ function useApiData<T>(url: string) {
   }, [reloadKey, url]);
 
   const reload = useCallback(() => {
-    setLoading(true);
-    setError(undefined);
     setReloadKey((key) => key + 1);
   }, []);
   const requestIsCurrent = request.url === url && request.key === reloadKey;
@@ -400,6 +402,195 @@ function EmptyState({ message }: { message: string }) {
   );
 }
 
+function formatCount(value: number) {
+  return new Intl.NumberFormat("id-ID").format(value);
+}
+
+function aidBadgeClass(status: AidNeed["status"]) {
+  const classes: Record<AidNeed["status"], string> = {
+    OPEN: "bg-[#FFF3C4] text-[#92400E]",
+    APPROVED: "bg-[#DBEAFE] text-[#1E40AF]",
+    PARTIALLY_FULFILLED: "bg-[#FFF3C4] text-[#92400E]",
+    FULFILLED: "bg-[#DCFCE7] text-[#166534]",
+    REJECTED: "bg-[#FEE2E2] text-[#DC2626]",
+  };
+  return classes[status];
+}
+
+function getGeoJsonPolygons(value: unknown): GeoJsonPolygon[] | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const geometry = value as Record<string, unknown>;
+  const isPosition = (candidate: unknown): candidate is GeoJsonPosition =>
+    Array.isArray(candidate) &&
+    candidate.length >= 2 &&
+    candidate.length <= 3 &&
+    typeof candidate[0] === "number" &&
+    Number.isFinite(candidate[0]) &&
+    candidate[0] >= -180 &&
+    candidate[0] <= 180 &&
+    typeof candidate[1] === "number" &&
+    Number.isFinite(candidate[1]) &&
+    candidate[1] >= -90 &&
+    candidate[1] <= 90;
+  const isPolygon = (candidate: unknown): candidate is GeoJsonPolygon =>
+    Array.isArray(candidate) &&
+    candidate.length > 0 &&
+    candidate.every(
+      (ring) =>
+        Array.isArray(ring) &&
+        ring.length >= 4 &&
+        ring.every(isPosition) &&
+        ring[0][0] === ring[ring.length - 1][0] &&
+        ring[0][1] === ring[ring.length - 1][1],
+    );
+
+  if (geometry.type === "Polygon" && isPolygon(geometry.coordinates)) {
+    return [geometry.coordinates];
+  }
+  if (
+    geometry.type === "MultiPolygon" &&
+    Array.isArray(geometry.coordinates) &&
+    geometry.coordinates.length > 0 &&
+    geometry.coordinates.every(isPolygon)
+  ) {
+    return geometry.coordinates;
+  }
+  return null;
+}
+
+function getZoneGeometryPaths(
+  zones: HazardZone[],
+): Array<{ id: string; name: string; path: string; fill: string; stroke: string }> {
+  const polygons = zones.flatMap((zone) => {
+    const coordinates = getGeoJsonPolygons(zone.geometryGeoJson);
+    return (coordinates ?? []).map((rings, index) => ({
+      id: `${zone.id}-${index}`,
+      name: zone.name,
+      status: zone.status,
+      rings,
+    }));
+  });
+  const positions = polygons.flatMap(({ rings }) =>
+    rings.flat().filter(
+      (position) =>
+        Number.isFinite(position[0]) && Number.isFinite(position[1]),
+    ),
+  );
+  if (!positions.length) return [];
+
+  const bounds = positions.reduce(
+    (result, [longitude, latitude]) => ({
+      minLongitude: Math.min(result.minLongitude, longitude),
+      maxLongitude: Math.max(result.maxLongitude, longitude),
+      minLatitude: Math.min(result.minLatitude, latitude),
+      maxLatitude: Math.max(result.maxLatitude, latitude),
+    }),
+    {
+      minLongitude: Number.POSITIVE_INFINITY,
+      maxLongitude: Number.NEGATIVE_INFINITY,
+      minLatitude: Number.POSITIVE_INFINITY,
+      maxLatitude: Number.NEGATIVE_INFINITY,
+    },
+  );
+  const { minLongitude, maxLongitude, minLatitude, maxLatitude } = bounds;
+  const longitudeRange = maxLongitude - minLongitude || 1;
+  const latitudeRange = maxLatitude - minLatitude || 1;
+  const scale = Math.min(320 / longitudeRange, 218 / latitudeRange);
+  const offsetX = 18 + (320 - longitudeRange * scale) / 2;
+  const offsetY = 18 + (218 - latitudeRange * scale) / 2;
+
+  return polygons.map((polygon) => {
+    const path = polygon.rings
+      .map((ring) => {
+        const points = ring.filter(
+          (position) =>
+            Number.isFinite(position[0]) && Number.isFinite(position[1]),
+        );
+        if (points.length < 3) return "";
+        return points
+          .map(([longitude, latitude], index) => {
+            const x = offsetX + (longitude - minLongitude) * scale;
+            const y = offsetY + (maxLatitude - latitude) * scale;
+            return `${index === 0 ? "M" : "L"} ${x} ${y}`;
+          })
+          .join(" ") + " Z";
+      })
+      .filter(Boolean)
+      .join(" ");
+    const colors =
+      polygon.status === "ACTIVE"
+        ? { fill: "#FEE2E2", stroke: "#DC2626" }
+        : polygon.status === "DRAFT"
+          ? { fill: "#FFF3C4", stroke: "#D97706" }
+          : { fill: "#F1F5F9", stroke: "#64748B" };
+
+    return { ...polygon, path, ...colors };
+  }).filter((polygon) => polygon.path.length > 0);
+}
+
+function getAidNeedMapPoints(
+  needs: AidNeed[],
+): Array<{
+  id: string;
+  item: string;
+  status: AidNeed["status"];
+  x: number;
+  y: number;
+}> {
+  const locatedNeeds = needs.flatMap((need) => {
+    const latitude = need.latitude;
+    const longitude = need.longitude;
+    if (
+      typeof latitude !== "number" ||
+      typeof longitude !== "number" ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      return [];
+    }
+    return [{ ...need, latitude, longitude }];
+  });
+  if (!locatedNeeds.length) return [];
+
+  const bounds = locatedNeeds.reduce(
+    (result, need) => ({
+      minLongitude: Math.min(result.minLongitude, need.longitude),
+      maxLongitude: Math.max(result.maxLongitude, need.longitude),
+      minLatitude: Math.min(result.minLatitude, need.latitude),
+      maxLatitude: Math.max(result.maxLatitude, need.latitude),
+    }),
+    {
+      minLongitude: Number.POSITIVE_INFINITY,
+      maxLongitude: Number.NEGATIVE_INFINITY,
+      minLatitude: Number.POSITIVE_INFINITY,
+      maxLatitude: Number.NEGATIVE_INFINITY,
+    },
+  );
+  const { minLongitude, maxLongitude, minLatitude, maxLatitude } = bounds;
+  const longitudeRange = maxLongitude - minLongitude;
+  const latitudeRange = maxLatitude - minLatitude;
+
+  return locatedNeeds.map((need) => ({
+    id: need.id,
+    item: need.item,
+    status: need.status,
+    x:
+      20 +
+      (longitudeRange === 0
+        ? 0.5
+        : ((need.longitude - minLongitude) / longitudeRange) * 318),
+    y:
+      18 +
+      (latitudeRange === 0
+        ? 0.5
+        : (1 - (need.latitude - minLatitude) / latitudeRange) * 204),
+  }));
+}
+
 function agencyNavKey(feature: AgencyFeatureKey): AgencyNavKey {
   if (feature === "peringatan" || feature === "zona" || feature === "evakuasi") {
     return "peringatan";
@@ -422,6 +613,7 @@ function AgencyPageShell({
   refreshIcon,
   headerAction,
   hideBackButton = false,
+  hideBottomNav = false,
   alignTitleLeft = false,
   active,
   onNavigate,
@@ -435,13 +627,14 @@ function AgencyPageShell({
   refreshIcon?: ReactNode;
   headerAction?: ReactNode;
   hideBackButton?: boolean;
+  hideBottomNav?: boolean;
   alignTitleLeft?: boolean;
   active: AgencyNavKey;
   onNavigate: (key: AgencyNavKey) => void;
   children: ReactNode;
 }) {
   return (
-    <MobileShell className="bg-[#F8FAFC]">
+    <MobileShell className="agency-ui bg-[#F8FAFC]">
       <header className="flex h-[72px] shrink-0 items-center justify-between bg-[#172033] px-4 lg:h-[82px] lg:px-10">
         <button
           aria-label="Kembali"
@@ -454,7 +647,9 @@ function AgencyPageShell({
         <h1 className="text-[17px] font-bold tracking-[-0.1px] text-white">
           {title}
         </h1>
-        {onRefresh ? (
+        {headerAction ? (
+          headerAction
+        ) : onRefresh ? (
           <button
             aria-label="Perbarui data"
             className="flex size-10 items-center justify-center rounded-full text-white"
@@ -470,8 +665,9 @@ function AgencyPageShell({
       <div className="kentong-scrollbar flex-1 overflow-y-auto px-4 pb-[82px] pt-4 sm:px-8 lg:px-12 lg:pb-[82px]">
         <div className="mx-auto w-full max-w-[1184px]">{children}</div>
       </div>
-      <AgencyBottomNav active={active} onNavigate={onNavigate} />
-      </div>
+      {!hideBottomNav && (
+        <AgencyBottomNav active={active} onNavigate={onNavigate} />
+      )}
     </MobileShell>
   );
 }
@@ -517,7 +713,11 @@ function CommandCenterScreen({
       (total, item) => total + item.remaining,
       0,
     ) ?? 0;
-  const activeAlert = alerts.data?.alerts?.[0];
+  const activeAlert = alerts.data?.alerts?.find(
+    (alert) => alert.status === "ACTIVE",
+  );
+  const activeAlerts =
+    alerts.data?.alerts?.filter((alert) => alert.status === "ACTIVE") ?? [];
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string>();
 
@@ -699,7 +899,7 @@ function CommandCenterScreen({
           Aktivitas Terbaru
         </h2>
         <div className="mt-3 space-y-3">
-          {alerts.data?.alerts?.slice(0, 2).map((alert) => (
+          {activeAlerts.slice(0, 2).map((alert) => (
             <p className="text-[12px] leading-5 text-[#627188]" key={alert.id}>
               {alert.title} • {formatRelativeTime(alert.activatedAt)}
             </p>
@@ -709,7 +909,7 @@ function CommandCenterScreen({
               {report.title} • {formatRelativeTime(report.createdAt)}
             </p>
           ))}
-          {!alerts.data?.alerts?.length && !reports.data?.reports?.length && (
+          {!activeAlerts.length && !reports.data?.reports?.length && (
             <p className="text-[12px] text-[#627188]">
               Belum ada aktivitas terbaru.
             </p>
@@ -928,6 +1128,50 @@ function AlertManagementScreen({
   const [level, setLevel] = useState<AlertItem["level"]>("WATCH");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [alertActionId, setAlertActionId] = useState<string>();
+  const [alertActionMessage, setAlertActionMessage] = useState<string>();
+
+  async function changeAlertStatus(alert: AlertItem) {
+    const activating = alert.status === "DRAFT";
+    if (!activating && alert.status !== "ACTIVE") return;
+    const confirmed = window.confirm(
+      activating
+        ? `Aktifkan peringatan "${alert.title}"? Warga yang terdaftar untuk gunung ini akan menerima notifikasi.`
+        : `Tutup peringatan "${alert.title}"?`,
+    );
+    if (!confirmed) return;
+
+    setAlertActionId(alert.id);
+    setAlertActionMessage(undefined);
+    try {
+      await fetchJson(
+        activating
+          ? `/api/v1/alerts/${encodeURIComponent(alert.id)}/activate`
+          : `/api/v1/alerts/${encodeURIComponent(alert.id)}`,
+        activating
+          ? { method: "POST" }
+          : {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ status: "CLOSED" }),
+            },
+      );
+      setAlertActionMessage(
+        activating
+          ? "Peringatan berhasil diaktifkan."
+          : "Peringatan berhasil ditutup.",
+      );
+      reload();
+    } catch (requestError) {
+      setAlertActionMessage(
+        requestError instanceof Error
+          ? requestError.message
+          : "Status peringatan gagal diperbarui.",
+      );
+    } finally {
+      setAlertActionId(undefined);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -983,8 +1227,20 @@ function AlertManagementScreen({
         <div className="space-y-4">
           <section className="rounded-[20px] border border-[#E5E7EB] bg-white p-4">
             <h2 className="text-[15px] font-semibold text-[#172033]">
-              Peringatan Aktif
+              Daftar Peringatan
             </h2>
+            {alertActionMessage && (
+              <p
+                className={`mt-2 text-[12px] ${
+                  alertActionMessage.includes("berhasil")
+                    ? "text-[#166534]"
+                    : "text-[#DC2626]"
+                }`}
+                role="status"
+              >
+                {alertActionMessage}
+              </p>
+            )}
             <div className="mt-3 space-y-3">
               {data?.alerts?.length ? (
                 data.alerts.map((alert) => (
@@ -993,7 +1249,12 @@ function AlertManagementScreen({
                     key={alert.id}
                   >
                     <p className="text-[12px] font-semibold text-[#627188]">
-                      {alert.volcanoCode} • {alert.level}
+                      {alert.volcanoCode} • {alert.level} •{" "}
+                      {alert.status === "ACTIVE"
+                        ? "Aktif"
+                        : alert.status === "DRAFT"
+                          ? "Draft"
+                          : "Ditutup"}
                     </p>
                     <h3 className="mt-1 text-[15px] font-semibold text-[#172033]">
                       {alert.title}
@@ -1001,6 +1262,25 @@ function AlertManagementScreen({
                     <p className="mt-1 text-[12px] leading-5 text-[#627188]">
                       {alert.body}
                     </p>
+                    {(alert.status === "DRAFT" ||
+                      alert.status === "ACTIVE") && (
+                      <button
+                        className={`mt-3 rounded-[12px] px-3 py-2 text-[11px] font-semibold disabled:opacity-60 ${
+                          alert.status === "DRAFT"
+                            ? "bg-[#F5B800] text-[#172033]"
+                            : "border border-[#E5E7EB] text-[#627188]"
+                        }`}
+                        disabled={alertActionId === alert.id}
+                        onClick={() => void changeAlertStatus(alert)}
+                        type="button"
+                      >
+                        {alertActionId === alert.id
+                          ? "Memproses..."
+                          : alert.status === "DRAFT"
+                            ? "Aktifkan & kirim notifikasi"
+                            : "Tutup peringatan"}
+                      </button>
+                    )}
                   </article>
                 ))
               ) : (
@@ -1110,7 +1390,7 @@ function AlertManagementScreen({
               disabled={submitting}
               type="submit"
             >
-              {submitting ? "Memproses..." : "Publikasikan Peringatan"}
+              {submitting ? "Memproses..." : "Simpan Draft Peringatan"}
             </button>
           </form>
         </div>
@@ -1129,22 +1409,16 @@ function ZoneManagementScreen({
   const { data, loading, error, reload } = useApiData<{ zones: HazardZone[] }>(
     "/api/v1/hazard-zones",
   );
-  const [name, setName] = useState("Zona Bahaya Merapi");
-  const [sourceUrl, setSourceUrl] = useState("https://bpbd.jogjaprov.go.id/");
-  const [geometry, setGeometry] = useState(
-    JSON.stringify({
-      type: "Polygon",
-      coordinates: [
-        [
-          [110.38, -7.52],
-          [110.48, -7.52],
-          [110.48, -7.42],
-          [110.38, -7.42],
-          [110.38, -7.52],
-        ],
-      ],
-    }),
-  );
+  const volcanoes = useApiData<{
+    volcanoes: Array<{ code: string; name: string }>;
+  }>("/api/v1/volcanoes");
+  const [name, setName] = useState("");
+  const [sourceAuthority, setSourceAuthority] = useState("");
+  const [sourceTitle, setSourceTitle] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [sourceIssuedAt, setSourceIssuedAt] = useState("");
+  const [sourceExpiresAt, setSourceExpiresAt] = useState("");
+  const [geometry, setGeometry] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
   const [zoneActionMessage, setZoneActionMessage] = useState<string>();
@@ -1157,18 +1431,26 @@ function ZoneManagementScreen({
   const volcanoCodes = (volcanoes.data?.volcanoes ?? []).map(
     (volcano) => volcano.code,
   );
+  const knownVolcanoCodes = new Set(
+    volcanoCodes.map((code) => code.toUpperCase()),
+  );
   const activeVolcano =
-    selectedVolcano && volcanoCodes.includes(selectedVolcano)
+    selectedVolcano &&
+    knownVolcanoCodes.has(selectedVolcano.toUpperCase())
       ? selectedVolcano
       : volcanoCodes[0] ?? "";
   const selectedZones = zones.filter(
-    (zone) => zone.volcanoCode === activeVolcano,
+    (zone) =>
+      zone.volcanoCode.toUpperCase() === activeVolcano.toUpperCase(),
   );
   const unmappedZones = zones.filter(
-    (zone) => !volcanoCodes.includes(zone.volcanoCode),
+    (zone) => !knownVolcanoCodes.has(zone.volcanoCode.toUpperCase()),
   );
-  const geometryZones = selectedZones.length ? selectedZones : unmappedZones;
-  const zoneGeometryPaths = getZoneGeometryPaths(geometryZones);
+  const previewZones = selectedZones.length ? selectedZones : unmappedZones;
+  const zoneGeometryPaths = getZoneGeometryPaths(previewZones);
+  const zonesWithoutPreview = previewZones.filter(
+    (zone) => getZoneGeometryPaths([zone]).length === 0,
+  );
   const volcanoLabel =
     volcanoes.data?.volcanoes.find(
       (volcano) =>
@@ -1195,13 +1477,23 @@ function ZoneManagementScreen({
     setSubmitting(true);
     setMessage(undefined);
     try {
-      const geometryGeoJson = JSON.parse(geometry);
+      let geometryGeoJson: unknown;
+      try {
+        geometryGeoJson = JSON.parse(geometry);
+      } catch {
+        throw new Error("Format GeoJSON tidak valid. Periksa sintaks JSON.");
+      }
+      if (!getGeoJsonPolygons(geometryGeoJson)) {
+        throw new Error(
+          "GeoJSON harus berupa Polygon atau MultiPolygon dengan koordinat longitude/latitude yang valid dan ring tertutup.",
+        );
+      }
       await fetchJson("/api/v1/hazard-zones", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          volcanoCode: "MERAPI",
+          volcanoCode: activeVolcano,
           geometryGeoJson,
           sourceAuthority,
           sourceTitle,
@@ -1226,6 +1518,7 @@ function ZoneManagementScreen({
       setSourceIssuedAt("");
       setSourceExpiresAt("");
       setGeometry("");
+      setShowCreateForm(false);
       reload();
     } catch (requestError) {
       setMessage(
@@ -1307,6 +1600,12 @@ function ZoneManagementScreen({
       {error && <ErrorState message={error} />}
       {!loading && !error && (
         <div className="grid gap-3 xl:grid-cols-2">
+          {!zones.length && (
+            <p className="rounded-[16px] border border-[#E5E7EB] bg-white p-3 text-[12px] leading-5 text-[#627188] xl:col-span-2">
+              Belum ada data zona bahaya yang dapat ditampilkan. Tambahkan
+              GeoJSON dari sumber resmi melalui tombol + Zona.
+            </p>
+          )}
           <label className="relative block xl:col-span-2">
             <span className="sr-only">Pilih gunung api</span>
             <select
@@ -1340,8 +1639,20 @@ function ZoneManagementScreen({
           {volcanoes.error && (
             <ErrorState message={volcanoes.error} />
           )}
+          {message && (
+            <p
+              className={`rounded-[12px] px-3 py-2 text-[12px] ${
+                message.includes("berhasil")
+                  ? "bg-[#DCFCE7] text-[#166534]"
+                  : "bg-[#FEE2E2] text-[#DC2626]"
+              } xl:col-span-2`}
+              role="status"
+            >
+              {message}
+            </p>
+          )}
           {unmappedZones.length > 0 && (
-            <div className="rounded-[16px] border border-[#F5B800] bg-[#FFF9E8] p-3 text-[12px] leading-5 text-[#627188]">
+            <div className="self-start rounded-[16px] border border-[#F5B800] bg-[#FFF9E8] p-3 text-[12px] leading-5 text-[#627188] xl:col-span-2">
               <p>
                 {unmappedZones.length} zona memakai kode gunung yang tidak ada
                 di daftar MAGMA, sehingga tidak dapat dipetakan atau diverifikasi
@@ -1373,12 +1684,20 @@ function ZoneManagementScreen({
           )}
 
           <section
-            aria-label={`Peta pratinjau ${volcanoLabel}`}
+            aria-label={
+              selectedZones.length
+                ? `Pratinjau geometri zona ${volcanoLabel}`
+                : "Pratinjau relatif GeoJSON zona yang belum terpetakan"
+            }
             className="relative h-[256px] overflow-hidden rounded-[20px] border border-[#E5E7EB] bg-[#F8FAFC] shadow-[0px_1px_2px_#0000000d] xl:aspect-[356/254] xl:h-auto"
           >
             {zoneGeometryPaths.length ? (
               <svg
-                aria-label={`Pratinjau geometri GeoJSON untuk ${geometryZones.length} zona`}
+                aria-label={
+                  selectedZones.length
+                    ? `Pratinjau relatif GeoJSON untuk ${selectedZones.length} zona ${volcanoLabel}`
+                    : `Pratinjau relatif GeoJSON untuk ${unmappedZones.length} zona dengan kode gunung yang tidak cocok`
+                }
                 className="h-full w-full"
                 role="img"
                 viewBox="0 0 356 254"
@@ -1416,16 +1735,33 @@ function ZoneManagementScreen({
               </svg>
             ) : (
               <div className="flex h-full items-center justify-center px-6 text-center text-[12px] text-[#627188]">
-                Belum ada geometri zona untuk pratinjau.
+                {previewZones.length
+                  ? `GeoJSON zona ${zonesWithoutPreview
+                      .map((zone) => zone.name)
+                      .join(", ")} tidak valid atau tidak didukung. API menerima Polygon atau MultiPolygon dengan koordinat longitude/latitude yang valid.`
+                  : "Belum ada geometri zona yang cocok untuk pratinjau."}
               </div>
             )}
-            <div className="absolute bottom-3 left-3 rounded-[16px] border border-[#E5E7EB] bg-white/95 px-[13px] py-[7px] text-[11px] font-medium text-[#172033] shadow-sm">
+            <div
+              className={`absolute ${
+                selectedZones.length ? "bottom-3 left-3" : "inset-x-3 top-3"
+              } rounded-[16px] border px-[13px] py-[7px] text-[11px] font-medium shadow-sm ${
+                selectedZones.length
+                  ? "border-[#E5E7EB] bg-white/95 text-[#172033]"
+                  : "border-[#F5B800] bg-[#FFF9E8]/95 text-[#92400E]"
+              }`}
+            >
               {selectedZones.length
                 ? `GeoJSON API • ${selectedZones.length} zona • pratinjau relatif, bukan skala peta`
-                : unmappedZones.length
-                  ? `GeoJSON API • ${unmappedZones.length} zona • kode tidak cocok, pratinjau relatif`
-                  : "Belum ada GeoJSON zona untuk gunung ini"}
+                : `Zona ${volcanoLabel} tidak cocok • menampilkan GeoJSON tak terpetakan`}
             </div>
+            {!selectedZones.length && unmappedZones.length > 0 && (
+              <p className="absolute bottom-3 left-3 right-3 rounded-[16px] border border-[#E5E7EB] bg-white/95 px-[13px] py-[7px] text-[11px] font-medium text-[#172033] shadow-sm">
+                Pratinjau zona tak terpetakan ({unmappedZones
+                  .map((zone) => zone.volcanoCode)
+                  .join(", ")}) — bukan wilayah {volcanoLabel}; bentuk relatif, bukan skala peta.
+              </p>
+            )}
           </section>
 
           <section className="xl:pt-1">
@@ -1518,13 +1854,14 @@ function ZoneManagementScreen({
             </div>
           </section>
 
-          <form
-            className="rounded-[20px] border border-[#E5E7EB] bg-white p-4"
-            onSubmit={submit}
-          >
-            <h2 className="text-[15px] font-semibold text-[#172033]">
-              Tambah Zona
-            </h2>
+          {showCreateForm && (
+            <form
+              className="rounded-[20px] border border-[#E5E7EB] bg-white p-4"
+              onSubmit={submit}
+            >
+              <h2 className="text-[15px] font-semibold text-[#172033]">
+                Tambah Zona
+              </h2>
             <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
               Nama zona
               <input
@@ -1532,6 +1869,26 @@ function ZoneManagementScreen({
                 onChange={(event) => setName(event.target.value)}
                 required
                 value={name}
+              />
+            </label>
+            <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
+              Instansi sumber
+              <input
+                className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                maxLength={160}
+                onChange={(event) => setSourceAuthority(event.target.value)}
+                required
+                value={sourceAuthority}
+              />
+            </label>
+            <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
+              Judul dokumen sumber
+              <input
+                className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                maxLength={200}
+                onChange={(event) => setSourceTitle(event.target.value)}
+                required
+                value={sourceTitle}
               />
             </label>
             <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
@@ -1544,6 +1901,26 @@ function ZoneManagementScreen({
                 value={sourceUrl}
               />
             </label>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <label className="block text-[12px] font-semibold text-[#172033]">
+                Tanggal terbit (opsional)
+                <input
+                  className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                  onChange={(event) => setSourceIssuedAt(event.target.value)}
+                  type="date"
+                  value={sourceIssuedAt}
+                />
+              </label>
+              <label className="block text-[12px] font-semibold text-[#172033]">
+                Berlaku sampai (opsional)
+                <input
+                  className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                  onChange={(event) => setSourceExpiresAt(event.target.value)}
+                  type="date"
+                  value={sourceExpiresAt}
+                />
+              </label>
+            </div>
             <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
               GeoJSON Polygon
               <textarea
@@ -1553,26 +1930,21 @@ function ZoneManagementScreen({
                 value={geometry}
               />
             </label>
-            {message && (
-              <p
-                className={`mt-3 rounded-[12px] px-3 py-2 text-[12px] ${
-                  message.includes("berhasil")
-                    ? "bg-[#DCFCE7] text-[#166534]"
-                    : "bg-[#FEE2E2] text-[#DC2626]"
-                }`}
-                role="alert"
-              >
-                {message}
-              </p>
-            )}
+            <p className="mt-2 text-[11px] leading-4 text-[#627188]">
+              Masukkan GeoJSON resmi bertipe Polygon atau MultiPolygon dengan
+              koordinat [longitude, latitude]. Setiap ring harus tertutup.
+              Data contoh tidak diisi otomatis agar tidak tersimpan sebagai
+              zona sungguhan.
+            </p>
             <button
               className="mt-4 h-[48px] w-full rounded-[16px] bg-[#F5B800] text-[14px] font-semibold text-[#172033] disabled:opacity-60"
-              disabled={submitting}
+              disabled={submitting || !activeVolcano || volcanoes.loading}
               type="submit"
             >
               {submitting ? "Memproses..." : "Simpan Zona"}
             </button>
-          </form>
+            </form>
+          )}
         </div>
       )}
     </AgencyPageShell>
@@ -1596,6 +1968,30 @@ function EvacuationManagementScreen({
   const [longitude, setLongitude] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [showAddPoint, setShowAddPoint] = useState(false);
+  const [editingPoint, setEditingPoint] = useState<EvacuationPoint>();
+  const [editPointName, setEditPointName] = useState("");
+  const [editPointAddress, setEditPointAddress] = useState("");
+  const [editPointLatitude, setEditPointLatitude] = useState("");
+  const [editPointLongitude, setEditPointLongitude] = useState("");
+  const [editPointCapacity, setEditPointCapacity] = useState("");
+  const [editPointStatus, setEditPointStatus] =
+    useState<EvacuationPoint["status"]>("OPEN");
+  const [updatingPointId, setUpdatingPointId] = useState<string>();
+  const [pointActionMessage, setPointActionMessage] = useState<string>();
+  const [pointActionError, setPointActionError] = useState(false);
+  const points = data?.points ?? [];
+  const occupiedCapacity = points.reduce(
+    (total, point) => total + point.occupancy,
+    0,
+  );
+  const activePoints = points.filter((point) => point.status !== "CLOSED");
+  const remainingCapacity = activePoints.reduce(
+    (total, point) => total + point.availableCapacity,
+    0,
+  );
+  const summaryValue = (value: number) =>
+    loading ? "..." : error ? "-" : formatCount(value);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1627,57 +2023,357 @@ function EvacuationManagementScreen({
     }
   }
 
+  async function savePoint(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingPoint) return;
+    const parsedCapacity = Number(editPointCapacity);
+    const parsedLatitude = Number(editPointLatitude);
+    const parsedLongitude = Number(editPointLongitude);
+    if (!Number.isInteger(parsedCapacity) || parsedCapacity < 1) {
+      setPointActionError(true);
+      setPointActionMessage("Kapasitas harus berupa bilangan bulat positif.");
+      return;
+    }
+    if (
+      !Number.isFinite(parsedLatitude) ||
+      parsedLatitude < -90 ||
+      parsedLatitude > 90 ||
+      !Number.isFinite(parsedLongitude) ||
+      parsedLongitude < -180 ||
+      parsedLongitude > 180
+    ) {
+      setPointActionError(true);
+      setPointActionMessage("Koordinat posko berada di luar rentang yang diizinkan.");
+      return;
+    }
+
+    setUpdatingPointId(editingPoint.id);
+    setPointActionMessage(undefined);
+    setPointActionError(false);
+    try {
+      await fetchJson(
+        `/api/v1/evacuation-points/${encodeURIComponent(editingPoint.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: editPointName.trim(),
+            address: editPointAddress.trim(),
+            latitude: parsedLatitude,
+            longitude: parsedLongitude,
+            capacity: parsedCapacity,
+            status: editPointStatus,
+          }),
+        },
+      );
+      setPointActionMessage("Data posko berhasil diperbarui.");
+      setEditingPoint(undefined);
+      reload();
+    } catch (requestError) {
+      setPointActionError(true);
+      setPointActionMessage(
+        requestError instanceof Error
+          ? requestError.message
+          : "Data posko gagal diperbarui.",
+      );
+    } finally {
+      setUpdatingPointId(undefined);
+    }
+  }
+
   return (
     <AgencyPageShell
       title="Manajemen Evakuasi"
       onBack={onBack}
       onRefresh={reload}
+      headerAction={
+        <button
+          className="h-[24px] rounded-full bg-[#F5B800] px-[10px] text-[11px] font-semibold text-[#172033]"
+          onClick={() => setShowAddPoint(true)}
+          type="button"
+        >
+          + Posko
+        </button>
+      }
+      hideBottomNav
       active="peringatan"
       onNavigate={onNavigate}
     >
-      {loading && <LoadingState />}
-      {error && <ErrorState message={error} />}
-      {!loading && !error && (
-        <div className="space-y-4">
-          <section className="rounded-[20px] border border-[#E5E7EB] bg-white p-4">
-            <h2 className="text-[15px] font-semibold text-[#172033]">
+      <div className="space-y-3">
+        <section className="relative h-[160px] overflow-hidden rounded-[20px] border border-[#E5E7EB] bg-[#F1F5F9]">
+          <Image
+            alt="Citra satelit Gunung Merapi"
+            className="object-cover"
+            fill
+            sizes="(max-width: 390px) 100vw, 358px"
+            src="/kentong/figma-agency-map.png"
+          />
+        </section>
+
+        <section
+          aria-label="Ringkasan kapasitas evakuasi"
+          className="grid grid-cols-3 gap-2"
+        >
+          {[
+            { label: "Posko Aktif", value: summaryValue(activePoints.length) },
+            { label: "Terisi", value: summaryValue(occupiedCapacity) },
+            {
+              label: "Sisa Kapasitas",
+              value: summaryValue(remainingCapacity),
+              valueClassName: "text-[#166534]",
+            },
+          ].map((item) => (
+            <article
+              className="flex h-16 flex-col items-center justify-center rounded-[20px] border border-[#E5E7EB] bg-white"
+              key={item.label}
+            >
+              <p className="text-[12px] leading-4 text-[#627188]">
+                {item.label}
+              </p>
+              <p
+                className={`text-[18px] font-bold leading-[22px] text-[#172033] ${item.valueClassName ?? ""}`}
+              >
+                {item.value}
+              </p>
+            </article>
+          ))}
+        </section>
+
+        <section>
+          <div className="flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold leading-5 text-[#172033]">
               Posko & Titik Kumpul
             </h2>
-            <div className="mt-3 space-y-3">
-              {data?.points?.length ? (
-                data.points.map((point) => (
-                  <article
-                    className="rounded-[16px] border border-[#E5E7EB] p-4"
-                    key={point.id}
-                  >
-                    <p className="text-[12px] font-semibold text-[#627188]">
-                      {point.status}
-                    </p>
-                    <h3 className="mt-1 text-[15px] font-semibold text-[#172033]">
-                      {point.name}
-                    </h3>
-                    <p className="mt-1 text-[12px] text-[#627188]">
-                      {point.address}
-                    </p>
-                    <p className="mt-2 text-[12px] font-semibold text-[#172033]">
-                      Kapasitas {point.capacity} • Tersedia{" "}
-                      {point.availableCapacity}
-                    </p>
-                  </article>
-                ))
+            <button
+              aria-label="Perbarui data posko"
+              className="flex size-8 items-center justify-center rounded-full text-[#627188]"
+              onClick={reload}
+              type="button"
+            >
+              <Icon name="refresh" size={16} />
+            </button>
+          </div>
+          {loading && <LoadingState />}
+          {error && <ErrorState message={error} />}
+          {pointActionMessage && (
+            <p
+              className={`mt-2 text-[12px] ${
+                pointActionError ? "text-[#DC2626]" : "text-[#166534]"
+              }`}
+              role={pointActionError ? "alert" : "status"}
+            >
+              {pointActionMessage}
+            </p>
+          )}
+          {!loading && !error && (
+            <div className="mt-2 space-y-2">
+              {points.length ? (
+                points.map((point) => {
+                  const utilization =
+                    point.capacity > 0
+                      ? Math.min(
+                          100,
+                          Math.max(0, (point.occupancy / point.capacity) * 100),
+                        )
+                      : 0;
+                  const almostFull =
+                    point.status === "OPEN" && utilization >= 80;
+                  const statusLabel =
+                    point.status === "CLOSED"
+                      ? "Ditutup"
+                      : point.status === "FULL"
+                        ? "Penuh"
+                        : almostFull
+                          ? "Hampir Penuh"
+                          : "Tersedia";
+                  const statusClassName =
+                    point.status === "CLOSED"
+                      ? "bg-[#F1F5F9] text-[#627188]"
+                      : point.status === "FULL"
+                        ? "bg-[#FEE2E2] text-[#DC2626]"
+                        : almostFull
+                          ? "bg-[#FFF3C4] text-[#172033]"
+                          : "bg-[#DCFCE7] text-[#166534]";
+                  const progressClassName =
+                    point.status === "FULL"
+                      ? "bg-[#DC2626]"
+                      : almostFull
+                        ? "bg-[#F59E0B]"
+                        : "bg-[#16A34A]";
+
+                  return (
+                    <article
+                      className="rounded-[20px] border border-[#E5E7EB] bg-white p-4 shadow-[0_1px_2px_rgba(23,32,51,0.06)]"
+                      key={point.id}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="truncate text-[15px] font-semibold leading-5 text-[#172033]">
+                            {point.name}
+                          </h3>
+                          <p className="truncate text-[12px] leading-4 text-[#627188]">
+                            {point.address}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-[10px] py-[2px] text-[11px] font-semibold leading-[14px] ${statusClassName}`}
+                        >
+                          {statusLabel}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-3 text-[12px] leading-4">
+                        <p className="truncate text-[#627188]">
+                          Terisi {formatCount(point.occupancy)} /{" "}
+                          {formatCount(point.capacity)} (Sisa{" "}
+                          {formatCount(point.availableCapacity)})
+                        </p>
+                        <span className="shrink-0 font-medium text-[#172033]">
+                          {Math.round(utilization)}%
+                        </span>
+                      </div>
+                      <div
+                        aria-label={`Kapasitas terisi ${Math.round(utilization)} persen`}
+                        className="mt-2 h-2 overflow-hidden rounded-full bg-[#F1F5F9]"
+                        role="progressbar"
+                        aria-valuemax={100}
+                        aria-valuemin={0}
+                        aria-valuenow={Math.round(utilization)}
+                      >
+                        <div
+                          className={`h-full rounded-full ${progressClassName}`}
+                          style={{ width: `${utilization}%` }}
+                        />
+                      </div>
+                      <div className="mt-3 flex justify-end">
+                        <button
+                          className="h-7 rounded-[12px] border border-[#E5E7EB] px-[13px] text-[11px] font-semibold text-[#172033]"
+                          onClick={() => {
+                            setEditingPoint(point);
+                            setEditPointName(point.name);
+                            setEditPointAddress(point.address);
+                            setEditPointLatitude(String(point.latitude));
+                            setEditPointLongitude(String(point.longitude));
+                            setEditPointCapacity(String(point.capacity));
+                            setEditPointStatus(point.status);
+                          }}
+                          type="button"
+                        >
+                          Edit Kapasitas
+                        </button>
+                      </div>
+                      {editingPoint?.id === point.id && (
+                        <form
+                          className="mt-3 space-y-3 rounded-[16px] bg-[#F8FAFC] p-3"
+                          onSubmit={savePoint}
+                        >
+                          <label className="block text-[12px] font-semibold text-[#172033]">
+                            Nama
+                            <input
+                              className="mt-1 h-10 w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-[13px]"
+                              onChange={(event) => setEditPointName(event.target.value)}
+                              required
+                              value={editPointName}
+                            />
+                          </label>
+                          <label className="block text-[12px] font-semibold text-[#172033]">
+                            Alamat
+                            <input
+                              className="mt-1 h-10 w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-[13px]"
+                              onChange={(event) => setEditPointAddress(event.target.value)}
+                              required
+                              value={editPointAddress}
+                            />
+                          </label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="block text-[12px] font-semibold text-[#172033]">
+                              Latitude
+                              <input
+                                className="mt-1 h-10 w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-[13px]"
+                                onChange={(event) => setEditPointLatitude(event.target.value)}
+                                required
+                                step="any"
+                                type="number"
+                                value={editPointLatitude}
+                              />
+                            </label>
+                            <label className="block text-[12px] font-semibold text-[#172033]">
+                              Longitude
+                              <input
+                                className="mt-1 h-10 w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-[13px]"
+                                onChange={(event) => setEditPointLongitude(event.target.value)}
+                                required
+                                step="any"
+                                type="number"
+                                value={editPointLongitude}
+                              />
+                            </label>
+                          </div>
+                          <label className="block text-[12px] font-semibold text-[#172033]">
+                            Kapasitas
+                            <input
+                              className="mt-1 h-10 w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-[13px]"
+                              min="1"
+                              onChange={(event) => setEditPointCapacity(event.target.value)}
+                              required
+                              type="number"
+                              value={editPointCapacity}
+                            />
+                          </label>
+                          <label className="block text-[12px] font-semibold text-[#172033]">
+                            Status posko
+                            <select
+                              className="mt-1 h-10 w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-[13px]"
+                              onChange={(event) =>
+                                setEditPointStatus(
+                                  event.target.value as EvacuationPoint["status"],
+                                )
+                              }
+                              value={editPointStatus}
+                            >
+                              <option value="OPEN">Buka</option>
+                              <option value="FULL">Penuh</option>
+                              <option value="CLOSED">Ditutup</option>
+                            </select>
+                          </label>
+                          <button
+                            className="h-10 w-full rounded-[12px] bg-[#172033] text-[12px] font-semibold text-white disabled:opacity-60"
+                            disabled={updatingPointId === point.id}
+                            type="submit"
+                          >
+                            {updatingPointId === point.id
+                              ? "Menyimpan..."
+                              : "Simpan perubahan posko"}
+                          </button>
+                        </form>
+                      )}
+                    </article>
+                  );
+                })
               ) : (
                 <EmptyState message="Belum ada titik evakuasi." />
               )}
             </div>
-          </section>
+          )}
+        </section>
 
+        {showAddPoint && (
           <form
             className="rounded-[20px] border border-[#E5E7EB] bg-white p-4"
             onSubmit={submit}
           >
-            <h2 className="text-[15px] font-semibold text-[#172033]">
-              Tambah Posko
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-semibold text-[#172033]">
+                Tambah Posko
+              </h2>
+              <button
+                aria-label="Tutup form tambah posko"
+                className="rounded-full px-2 py-1 text-[12px] font-semibold text-[#627188]"
+                onClick={() => setShowAddPoint(false)}
+                type="button"
+              >
+                Tutup
+              </button>
+            </div>
             <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
               Nama
               <input
@@ -1751,8 +2447,8 @@ function EvacuationManagementScreen({
               {submitting ? "Memproses..." : "Tambah Posko"}
             </button>
           </form>
-        </div>
-      )}
+        )}
+      </div>
     </AgencyPageShell>
   );
 }
@@ -1769,6 +2465,119 @@ function CitizenMonitoringScreen({
   const confirmations = useApiData<{
     confirmations: SafetyConfirmation[];
   }>("/api/v1/safety-confirmations");
+  const latestConfirmations = confirmations.data?.confirmations ?? [];
+  const registeredCitizens = summary.data?.registeredCitizens ?? 0;
+  const safeCitizens = latestConfirmations.filter(
+    (item) => item.status === "SAFE",
+  ).length;
+  const citizensNeedingAssistance = latestConfirmations.filter(
+    (item) => item.status === "NEEDS_ASSISTANCE",
+  ).length;
+  const unconfirmedCitizens = Math.max(
+    0,
+    registeredCitizens - latestConfirmations.length,
+  );
+  const [updatingReportId, setUpdatingReportId] = useState<string>();
+  const [reportActionMessage, setReportActionMessage] = useState<string>();
+  const [reportActionError, setReportActionError] = useState(false);
+  const [convertingReport, setConvertingReport] =
+    useState<CitizenReport | null>(null);
+  const [conversionItem, setConversionItem] = useState("");
+  const [conversionQuantity, setConversionQuantity] = useState("");
+  const [conversionUnit, setConversionUnit] = useState("");
+  const [conversionPriority, setConversionPriority] =
+    useState<AidNeed["priority"]>("MEDIUM");
+  const [conversionDistrict, setConversionDistrict] = useState("");
+
+  function reportTransitions(status: string) {
+    if (status === "SUBMITTED") {
+      return [
+        { status: "VERIFIED", label: "Verifikasi" },
+        { status: "REJECTED", label: "Tolak" },
+      ];
+    }
+    if (status === "VERIFIED") {
+      return [
+        { status: "IN_PROGRESS", label: "Proses" },
+        { status: "REJECTED", label: "Tolak" },
+      ];
+    }
+    if (status === "IN_PROGRESS") {
+      return [
+        { status: "RESOLVED", label: "Selesaikan" },
+        { status: "REJECTED", label: "Tolak" },
+      ];
+    }
+    return [];
+  }
+
+  async function updateReportStatus(report: CitizenReport, status: string) {
+    setUpdatingReportId(report.id);
+    setReportActionMessage(undefined);
+    setReportActionError(false);
+    try {
+      await fetchJson(`/api/v1/reports/${encodeURIComponent(report.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      setReportActionMessage("Status laporan berhasil diperbarui.");
+      reports.reload();
+    } catch (requestError) {
+      setReportActionError(true);
+      setReportActionMessage(
+        requestError instanceof Error
+          ? requestError.message
+          : "Status laporan gagal diperbarui.",
+      );
+    } finally {
+      setUpdatingReportId(undefined);
+    }
+  }
+
+  async function convertReportToNeed(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!convertingReport) return;
+    const quantity = Number(conversionQuantity);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000) {
+      setReportActionError(true);
+      setReportActionMessage("Jumlah harus bilangan bulat antara 1 dan 1.000.000.");
+      return;
+    }
+    setUpdatingReportId(convertingReport.id);
+    setReportActionMessage(undefined);
+    setReportActionError(false);
+    try {
+      await fetchJson(
+        `/api/v1/reports/${encodeURIComponent(convertingReport.id)}/aid-need`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            item: conversionItem.trim(),
+            quantity,
+            unit: conversionUnit.trim(),
+            priority: conversionPriority,
+            ...(conversionDistrict.trim()
+              ? { district: conversionDistrict.trim() }
+              : {}),
+          }),
+        },
+      );
+      setReportActionMessage("Laporan berhasil dihubungkan sebagai kebutuhan bantuan.");
+      setConvertingReport(null);
+      reports.reload();
+    } catch (requestError) {
+      setReportActionError(true);
+      setReportActionMessage(
+        requestError instanceof Error
+          ? requestError.message
+          : "Laporan gagal dikonversi menjadi kebutuhan bantuan.",
+      );
+    } finally {
+      setUpdatingReportId(undefined);
+    }
+  }
 
   return (
     <AgencyPageShell
@@ -1793,10 +2602,10 @@ function CitizenMonitoringScreen({
           )}
           <section className="grid grid-cols-2 gap-3">
             {[
-              ["Warga Terdaftar", summary.data?.registeredCitizens ?? 0],
-              ["Terkonfirmasi Aman", confirmations.data?.confirmations?.filter((item) => item.status === "SAFE").length ?? 0],
-              ["Belum Konfirmasi", summary.data?.registeredCitizens ?? 0],
-              ["Butuh Bantuan", confirmations.data?.confirmations?.filter((item) => item.status === "NEEDS_ASSISTANCE").length ?? 0],
+              ["Warga Terdaftar", registeredCitizens],
+              ["Terkonfirmasi Aman", safeCitizens],
+              ["Belum Konfirmasi", unconfirmedCitizens],
+              ["Butuh Bantuan", citizensNeedingAssistance],
             ].map(([label, value]) => (
               <div
                 className="rounded-[20px] border border-[#E5E7EB] bg-white p-4"
@@ -1813,6 +2622,16 @@ function CitizenMonitoringScreen({
             <h2 className="text-[15px] font-semibold text-[#172033]">
               Laporan Warga
             </h2>
+            {reportActionMessage && (
+              <p
+                className={`mt-2 text-[12px] ${
+                  reportActionError ? "text-[#DC2626]" : "text-[#166534]"
+                }`}
+                role={reportActionError ? "alert" : "status"}
+              >
+                {reportActionMessage}
+              </p>
+            )}
             <div className="mt-3 space-y-3">
               {reports.data?.reports?.length ? (
                 reports.data.reports.slice(0, 8).map((report) => (
@@ -1829,6 +2648,132 @@ function CitizenMonitoringScreen({
                     <p className="mt-2 text-[11px] text-[#627188]">
                       {report.status} • {formatRelativeTime(report.createdAt)}
                     </p>
+                    {report.aidNeed && (
+                      <p className="mt-2 text-[11px] font-semibold text-[#166534]">
+                        Terhubung ke kebutuhan bantuan
+                      </p>
+                    )}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {reportTransitions(report.status).map((transition) => (
+                        <button
+                          className="rounded-[12px] border border-[#E5E7EB] px-3 py-2 text-[11px] font-semibold text-[#172033] disabled:opacity-60"
+                          disabled={updatingReportId === report.id}
+                          key={transition.status}
+                          onClick={() =>
+                            void updateReportStatus(report, transition.status)
+                          }
+                          type="button"
+                        >
+                          {updatingReportId === report.id
+                            ? "Memproses..."
+                            : transition.label}
+                        </button>
+                      ))}
+                      {report.type === "AID_REQUEST" &&
+                        ["VERIFIED", "IN_PROGRESS"].includes(report.status) &&
+                        !report.aidNeed && (
+                          <button
+                            className="rounded-[12px] bg-[#F5B800] px-3 py-2 text-[11px] font-semibold text-[#172033]"
+                            onClick={() => {
+                              setConvertingReport(report);
+                              setConversionItem("");
+                              setConversionQuantity("");
+                              setConversionUnit("");
+                              setConversionPriority("MEDIUM");
+                              setConversionDistrict("");
+                              setReportActionMessage(undefined);
+                            }}
+                            type="button"
+                          >
+                            Buat kebutuhan bantuan
+                          </button>
+                        )}
+                    </div>
+                    {convertingReport?.id === report.id && (
+                      <form
+                        className="mt-3 space-y-3 rounded-[16px] bg-[#F8FAFC] p-3"
+                        onSubmit={convertReportToNeed}
+                      >
+                        <label className="block text-[12px] font-semibold text-[#172033]">
+                          Barang/kebutuhan
+                          <input
+                            className="mt-1 h-10 w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-[13px]"
+                            maxLength={120}
+                            onChange={(event) => setConversionItem(event.target.value)}
+                            required
+                            value={conversionItem}
+                          />
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="block text-[12px] font-semibold text-[#172033]">
+                            Jumlah
+                            <input
+                              className="mt-1 h-10 w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-[13px]"
+                              max="1000000"
+                              min="1"
+                              onChange={(event) => setConversionQuantity(event.target.value)}
+                              required
+                              type="number"
+                              value={conversionQuantity}
+                            />
+                          </label>
+                          <label className="block text-[12px] font-semibold text-[#172033]">
+                            Satuan
+                            <input
+                              className="mt-1 h-10 w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-[13px]"
+                              maxLength={40}
+                              onChange={(event) => setConversionUnit(event.target.value)}
+                              required
+                              value={conversionUnit}
+                            />
+                          </label>
+                        </div>
+                        <label className="block text-[12px] font-semibold text-[#172033]">
+                          Prioritas
+                          <select
+                            className="mt-1 h-10 w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-[13px]"
+                            onChange={(event) =>
+                              setConversionPriority(
+                                event.target.value as AidNeed["priority"],
+                              )
+                            }
+                            value={conversionPriority}
+                          >
+                            <option value="LOW">Rendah</option>
+                            <option value="MEDIUM">Sedang</option>
+                            <option value="HIGH">Tinggi</option>
+                            <option value="URGENT">Darurat</option>
+                          </select>
+                        </label>
+                        <label className="block text-[12px] font-semibold text-[#172033]">
+                          Kecamatan (opsional)
+                          <input
+                            className="mt-1 h-10 w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-[13px]"
+                            maxLength={120}
+                            onChange={(event) => setConversionDistrict(event.target.value)}
+                            value={conversionDistrict}
+                          />
+                        </label>
+                        <div className="flex gap-2">
+                          <button
+                            className="h-10 flex-1 rounded-[12px] border border-[#E5E7EB] text-[12px] font-semibold"
+                            onClick={() => setConvertingReport(null)}
+                            type="button"
+                          >
+                            Batal
+                          </button>
+                          <button
+                            className="h-10 flex-1 rounded-[12px] bg-[#172033] text-[12px] font-semibold text-white disabled:opacity-60"
+                            disabled={updatingReportId === report.id}
+                            type="submit"
+                          >
+                            {updatingReportId === report.id
+                              ? "Memproses..."
+                              : "Hubungkan"}
+                          </button>
+                        </div>
+                      </form>
+                    )}
                   </article>
                 ))
               ) : (
@@ -1855,8 +2800,14 @@ function AidManagementScreen({
   const distributions = useApiData<{ distributions: AidDistribution[] }>(
     "/api/v1/aid-distributions",
   );
-  const [item, setItem] = useState("Masker N95");
-  const [quantity, setQuantity] = useState("100");
+  const [item, setItem] = useState("");
+  const [quantity, setQuantity] = useState("");
+  const [unit, setUnit] = useState("paket");
+  const [priority, setPriority] = useState<AidNeed["priority"]>("HIGH");
+  const [description, setDescription] = useState("");
+  const [district, setDistrict] = useState("");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
   const [needActionMessage, setNeedActionMessage] = useState<string>();
@@ -1867,7 +2818,6 @@ function AidManagementScreen({
   const [editingNeedPriority, setEditingNeedPriority] =
     useState<AidNeed["priority"]>("MEDIUM");
   const [savingNeed, setSavingNeed] = useState(false);
-  const [showNeedForm, setShowNeedForm] = useState(false);
   const [selectedDistributionNeed, setSelectedDistributionNeed] =
     useState<string>();
   const [distributionQuantity, setDistributionQuantity] = useState("1");
@@ -1881,6 +2831,11 @@ function AidManagementScreen({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const requestedQuantity = Number(quantity);
+    if (!Number.isInteger(requestedQuantity) || requestedQuantity < 1) {
+      setMessage("Jumlah kebutuhan harus berupa bilangan bulat positif.");
+      return;
+    }
     if ((latitude.trim() === "") !== (longitude.trim() === "")) {
       setMessage("Latitude dan longitude harus diisi bersama.");
       return;
@@ -1905,16 +2860,25 @@ function AidManagementScreen({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          item,
-          quantity: Number(quantity),
-          unit: "paket",
-          priority: "HIGH",
+          item: item.trim(),
+          quantity: requestedQuantity,
+          unit: unit.trim(),
+          priority,
+          ...(description.trim() ? { description: description.trim() } : {}),
+          ...(district.trim() ? { district: district.trim() } : {}),
+          ...(latitude.trim() && longitude.trim()
+            ? {
+                latitude: Number(latitude),
+                longitude: Number(longitude),
+              }
+            : {}),
         }),
       });
       setMessage("Kebutuhan bantuan berhasil dibuat.");
       setItem("");
       setQuantity("");
-      setUnit("");
+      setUnit("paket");
+      setPriority("HIGH");
       setDescription("");
       setDistrict("");
       setLatitude("");
@@ -2381,30 +3345,107 @@ function AidManagementScreen({
             </div>
           </section>
 
-          <section>
+          <form
+            className="rounded-[20px] border border-[#E5E7EB] bg-white p-4"
+            onSubmit={submit}
+          >
             <h2 className="text-[15px] font-semibold text-[#172033]">
-              Riwayat Penyaluran Terbaru
+              Buat Kebutuhan Bantuan
             </h2>
             <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
               Item
               <input
                 className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                maxLength={120}
                 onChange={(event) => setItem(event.target.value)}
                 required
                 value={item}
               />
             </label>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <label className="block text-[12px] font-semibold text-[#172033]">
+                Jumlah
+                <input
+                  className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                  max="1000000"
+                  min="1"
+                  onChange={(event) => setQuantity(event.target.value)}
+                  required
+                  step="1"
+                  type="number"
+                  value={quantity}
+                />
+              </label>
+              <label className="block text-[12px] font-semibold text-[#172033]">
+                Satuan
+                <input
+                  className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                  maxLength={40}
+                  onChange={(event) => setUnit(event.target.value)}
+                  required
+                  value={unit}
+                />
+              </label>
+            </div>
             <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
-              Jumlah
-              <input
-                className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
-                min="1"
-                onChange={(event) => setQuantity(event.target.value)}
-                required
-                type="number"
-                value={quantity}
+              Prioritas
+              <select
+                className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-[14px]"
+                onChange={(event) =>
+                  setPriority(event.target.value as AidNeed["priority"])
+                }
+                value={priority}
+              >
+                <option value="LOW">Rendah</option>
+                <option value="MEDIUM">Sedang</option>
+                <option value="HIGH">Tinggi</option>
+                <option value="URGENT">Darurat</option>
+              </select>
+            </label>
+            <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
+              Deskripsi (opsional)
+              <textarea
+                className="mt-2 min-h-[72px] w-full rounded-[12px] border border-[#E5E7EB] p-3 text-[14px]"
+                maxLength={3000}
+                onChange={(event) => setDescription(event.target.value)}
+                value={description}
               />
             </label>
+            <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
+              Kabupaten/kota (opsional)
+              <input
+                className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                maxLength={120}
+                onChange={(event) => setDistrict(event.target.value)}
+                value={district}
+              />
+            </label>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <label className="block text-[12px] font-semibold text-[#172033]">
+                Latitude (opsional)
+                <input
+                  className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                  max="90"
+                  min="-90"
+                  onChange={(event) => setLatitude(event.target.value)}
+                  step="any"
+                  type="number"
+                  value={latitude}
+                />
+              </label>
+              <label className="block text-[12px] font-semibold text-[#172033]">
+                Longitude (opsional)
+                <input
+                  className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
+                  max="180"
+                  min="-180"
+                  onChange={(event) => setLongitude(event.target.value)}
+                  step="any"
+                  type="number"
+                  value={longitude}
+                />
+              </label>
+            </div>
             {message && (
               <p
                 className={`mt-3 rounded-[12px] px-3 py-2 text-[12px] ${
@@ -2430,21 +3471,65 @@ function AidManagementScreen({
             <h2 className="text-[15px] font-semibold text-[#172033]">
               Riwayat Penyaluran Terbaru
             </h2>
+            {distributionStatusMessage && (
+              <p className="mt-2 text-[12px] text-[#627188]" role="status">
+                {distributionStatusMessage}
+              </p>
+            )}
             <div className="mt-3 space-y-3">
               {distributions.data?.distributions?.length ? (
-                distributions.data.distributions.map((distribution) => (
-                  <article
-                    className="rounded-[16px] border border-[#E5E7EB] p-4"
-                    key={distribution.id}
-                  >
-                    <p className="text-[12px] font-semibold text-[#627188]">
-                      {distribution.status}
-                    </p>
-                    <p className="mt-1 text-[15px] font-semibold text-[#172033]">
-                      {distribution.quantity} paket
-                    </p>
-                  </article>
-                ))
+                distributions.data.distributions.map((distribution) => {
+                  const nextStep = distributionNextStep[distribution.status];
+                  const need = needs.data?.needs.find(
+                    (item) => item.id === distribution.needId,
+                  );
+                  return (
+                    <article
+                      className="rounded-[16px] border border-[#E5E7EB] p-4"
+                      key={distribution.id}
+                    >
+                      <p className="text-[12px] font-semibold text-[#627188]">
+                        {distributionStatusLabel[distribution.status]}
+                      </p>
+                      <p className="mt-1 text-[15px] font-semibold text-[#172033]">
+                        {distribution.quantity} {need?.unit ?? "unit"}
+                        {need ? ` • ${need.item}` : ""}
+                      </p>
+                      {distribution.recipient && (
+                        <p className="mt-1 text-[12px] text-[#627188]">
+                          Penerima: {distribution.recipient}
+                        </p>
+                      )}
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {nextStep && (
+                          <button
+                            className="rounded-[12px] bg-[#F5B800] px-3 py-2 text-[11px] font-semibold text-[#172033] disabled:opacity-60"
+                            disabled={updatingDistributionId === distribution.id}
+                            onClick={() =>
+                              void advanceDistribution(distribution, nextStep.status)
+                            }
+                            type="button"
+                          >
+                            {updatingDistributionId === distribution.id
+                              ? "Memproses..."
+                              : nextStep.label}
+                          </button>
+                        )}
+                        {(distribution.status === "PREPARING" ||
+                          distribution.status === "DISPATCHED") && (
+                          <button
+                            className="rounded-[12px] border border-[#E5E7EB] px-3 py-2 text-[11px] font-semibold text-[#DC2626] disabled:opacity-60"
+                            disabled={updatingDistributionId === distribution.id}
+                            onClick={() => void cancelDistribution(distribution)}
+                            type="button"
+                          >
+                            Batalkan
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })
               ) : (
                 <EmptyState message="Belum ada riwayat penyaluran." />
               )}
@@ -3190,6 +4275,7 @@ function EducationManagementScreen({
   const [content, setContent] = useState(
     "Siapkan air minum, makanan tahan lama, masker N95, senter, P3K, dan dokumen penting.",
   );
+  const [sourceUrl, setSourceUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
   const [showForm, setShowForm] = useState(false);
@@ -3296,7 +4382,7 @@ function EducationManagementScreen({
                   ? "bg-[#DCFCE7] text-[#166534]"
                   : "bg-[#FEE2E2] text-[#DC2626]"
               }`}
-              role="status"
+              role={message.includes("berhasil") ? "status" : "alert"}
             >
               {message}
             </p>

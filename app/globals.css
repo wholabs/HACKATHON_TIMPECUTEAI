@@ -95,6 +95,36 @@ button:disabled {
   display: none;
 }
 
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .agency-ui button:not(:disabled) {
+    transition:
+      transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 180ms ease,
+      filter 180ms ease;
+  }
+
+  .agency-ui button:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(23, 32, 51, 0.12);
+    filter: brightness(0.985);
+  }
+
+  .agency-ui button:not(:disabled):active {
+    transform: translateY(0) scale(0.985);
+    transition-duration: 100ms;
+  }
+
+  .agency-ui a {
+    transition:
+      color 160ms ease,
+      opacity 160ms ease;
+  }
+
+  .agency-ui a:hover {
+    opacity: 0.78;
+  }
+}
+
 @media (max-width: 767px) {
   .kentong-mobile-app {
     background:

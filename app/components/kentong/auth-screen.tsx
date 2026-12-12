@@ -17,6 +17,22 @@ type AuthMode = "login" | "register";
 type AuthResponse = {
   user?: AuthUser;
   message?: string;
+  issues?: Array<{
+    path: Array<string | number>;
+    message: string;
+  }>;
+};
+
+const authFieldLabels: Record<string, string> = {
+  name: "Nama lengkap",
+  email: "Email",
+  password: "Kata sandi",
+  role: "Jenis akun",
+  districtCode: "Wilayah/kode kecamatan",
+  agencyInviteCode: "Kode undangan instansi",
+  latitude: "Latitude",
+  longitude: "Longitude",
+  locationConsent: "Persetujuan lokasi",
 };
 
 export function AuthScreen({
@@ -80,11 +96,25 @@ export function AuthScreen({
       }
 
       if (!response.ok || !body.user) {
+        const validationDetails = body.issues
+          ?.map((issue) => {
+            const field = issue.path
+              .map((part) =>
+                typeof part === "string"
+                  ? authFieldLabels[part] ?? part
+                  : String(part + 1),
+              )
+              .join(" → ");
+            return `${field || "Data"}: ${issue.message}`;
+          })
+          .join(" ");
         throw new Error(
-          body.message ??
-            (response.status >= 500
-              ? "Layanan autentikasi sedang tidak tersedia."
-              : "Autentikasi gagal."),
+          validationDetails
+            ? `${body.message ?? "Validasi gagal."} ${validationDetails}`
+            : body.message ??
+                (response.status >= 500
+                  ? "Layanan autentikasi sedang tidak tersedia."
+                  : "Autentikasi gagal."),
         );
       }
 
@@ -201,6 +231,8 @@ export function AuthScreen({
                       autoComplete="name"
                       className="h-[46px] w-full rounded-[12px] border border-[#E5E7EB] bg-white pl-[41px] pr-4 text-[14px] text-[#1F2937] outline-none focus:border-[#F5B800]"
                       name="name"
+                      maxLength={100}
+                      minLength={2}
                       placeholder="Nama sesuai identitas"
                       required
                       type="text"
@@ -214,6 +246,7 @@ export function AuthScreen({
                   <input
                     className="h-[46px] w-full rounded-[12px] border border-[#E5E7EB] bg-white px-4 text-[14px] text-[#1F2937] outline-none focus:border-[#F5B800]"
                     name="districtCode"
+                    maxLength={30}
                     placeholder="Contoh: SLEMAN"
                     type="text"
                   />
@@ -264,6 +297,7 @@ export function AuthScreen({
                   autoComplete="username"
                   className="h-[46px] w-full rounded-[12px] border border-[#E5E7EB] bg-white pl-[41px] pr-4 text-[14px] text-[#1F2937] outline-none focus:border-[#F5B800]"
                   name="email"
+                  maxLength={254}
                   placeholder="nama@email.com"
                   required
                   type="email"
@@ -285,6 +319,8 @@ export function AuthScreen({
                   autoComplete="current-password"
                   className="h-[46px] w-full rounded-[12px] border border-[#E5E7EB] bg-white pl-[41px] pr-11 text-[14px] text-[#1F2937] outline-none focus:border-[#F5B800]"
                   name="password"
+                  maxLength={72}
+                  minLength={mode === "register" ? 12 : undefined}
                   required
                   type={showPassword ? "text" : "password"}
                 />
@@ -301,6 +337,11 @@ export function AuthScreen({
                   <Icon name={showPassword ? "eye-off" : "eye"} size={20} />
                 </button>
               </span>
+              {mode === "register" && (
+                <span className="mt-1 block text-[11px] leading-4 text-[#627188]">
+                  Gunakan 12–72 karakter.
+                </span>
+              )}
             </label>
 
 
@@ -322,7 +363,9 @@ export function AuthScreen({
                 ? "Memproses..."
                 : mode === "login"
                   ? "Masuk ke KENTONG"
-                  : "Daftar Akun Warga"}
+                  : registerRole === "AGENCY"
+                    ? "Daftar Akun Instansi"
+                    : "Daftar Akun Warga"}
             </button>
           </form>
         </section>

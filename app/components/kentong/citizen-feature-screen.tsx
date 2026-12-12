@@ -70,6 +70,10 @@ type AidNeed = {
   fulfilled: number;
   unit: string;
   status: string;
+  priority?: string;
+  district?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 type CitizenSummary = {
@@ -163,6 +167,32 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   }
 
   return body as T;
+}
+
+function getCurrentCoordinates(): Promise<{
+  latitude: number;
+  longitude: number;
+}> {
+  if (!navigator.geolocation) {
+    return Promise.reject(new Error("Perangkat ini tidak menyediakan lokasi GPS."));
+  }
+
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) =>
+        resolve({ latitude: coords.latitude, longitude: coords.longitude }),
+      (error) => {
+        const message =
+          error.code === error.PERMISSION_DENIED
+            ? "Izin lokasi ditolak. Aktifkan izin lokasi atau batalkan pilihan berbagi koordinat."
+            : error.code === error.TIMEOUT
+              ? "Waktu permintaan lokasi habis. Coba lagi."
+              : "Lokasi perangkat tidak dapat diperoleh.";
+        reject(new Error(message));
+      },
+      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 },
+    );
+  });
 }
 
 function useApiData<T>(url: string) {
@@ -297,13 +327,20 @@ function geometryRings(geometry?: GeoJsonGeometry) {
 }
 
 function geometryBounds(
-    zones: HazardZone[],
-    points: EvacuationPoint[],
-  ) {
+  zones: HazardZone[],
+  points: EvacuationPoint[],
+  needs: AidNeed[] = [],
+) {
     const coordinates = zones.flatMap((zone) =>
       geometryRings(parseGeoJson(zone.geometryGeoJson)).flat(),
     );
     points.forEach((point) => coordinates.push([point.longitude, point.latitude]));
+    needs.forEach((need) => {
+      if (need.longitude !== null && need.longitude !== undefined &&
+        need.latitude !== null && need.latitude !== undefined) {
+        coordinates.push([need.longitude, need.latitude]);
+      }
+    });
 
     if (coordinates.length === 0) {
       return { minLon: 110, maxLon: 111, minLat: -8, maxLat: -7 };
@@ -672,9 +709,27 @@ function PetaScreen({
   const [activeLayer, setActiveLayer] = useState("Semua Lapisan");
   const [search, setSearch] = useState("");
   const [selectedPoint, setSelectedPoint] = useState<EvacuationPoint>();
-  const bounds = geometryBounds(zones.data?.zones ?? [], points.data?.points ?? []);
+  const [selectedNeed, setSelectedNeed] = useState<AidNeed>();
+  const availableNeeds = needs.data?.needs ?? [];
+  const mappedNeeds = availableNeeds.filter(
+    (need): need is AidNeed & { latitude: number; longitude: number } =>
+      need.latitude !== null &&
+      need.latitude !== undefined &&
+      need.longitude !== null &&
+      need.longitude !== undefined,
+  );
+  const bounds = geometryBounds(
+    activeLayer === "Pengungsian" || activeLayer === "Logistik"
+      ? []
+      : zones.data?.zones ?? [],
+    activeLayer === "Zona Bahaya" || activeLayer === "Logistik"
+      ? []
+      : points.data?.points ?? [],
+    activeLayer === "Semua Lapisan" || activeLayer === "Logistik"
+      ? mappedNeeds
+      : [],
+  );
   const zonePaths = zoneSvgPaths(zones.data?.zones ?? [], bounds);
-  const displayedPoint = selectedPoint ?? points.data?.points?.[0];
 
   const filteredPoints =
     points.data?.points?.filter((point) =>
@@ -682,6 +737,26 @@ function PetaScreen({
         .toLowerCase()
         .includes(search.toLowerCase()),
     ) ?? [];
+  const filteredNeeds = mappedNeeds.filter((need) =>
+    `${need.item} ${need.description ?? ""} ${need.district ?? ""}`
+      .toLowerCase()
+      .includes(search.toLowerCase()),
+  );
+  const visibleZoneLayer =
+    activeLayer === "Semua Lapisan" || activeLayer === "Zona Bahaya";
+  const visiblePointLayer =
+    activeLayer === "Semua Lapisan" || activeLayer === "Pengungsian";
+  const visibleNeedsLayer =
+    activeLayer === "Semua Lapisan" || activeLayer === "Logistik";
+  const hasVisibleMapData =
+    (visibleZoneLayer && zonePaths.length > 0) ||
+    (visiblePointLayer && filteredPoints.length > 0) ||
+    (visibleNeedsLayer && filteredNeeds.length > 0);
+  const displayedNeed =
+    selectedNeed ??
+    (activeLayer === "Logistik" ? filteredNeeds[0] : undefined);
+  const displayedPoint =
+    selectedPoint ?? (visiblePointLayer ? filteredPoints[0] : undefined);
   const activeAlert = alerts.data?.alerts?.[0];
   const loading =
     zones.loading || points.loading || alerts.loading || needs.loading;
@@ -721,18 +796,19 @@ function PetaScreen({
               </svg>
             )}
 
-          {zonePaths.length === 0 && filteredPoints.length === 0 && (
+          {!hasVisibleMapData && (
             <div className="absolute inset-x-6 top-1/2 z-10 mx-auto max-w-[320px] -translate-y-1/2 rounded-[20px] border border-white bg-white/95 p-5 text-center shadow-[0_8px_24px_rgba(20,36,59,0.08)]">
               <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-[#EAF1FF] text-[#3979D9]">
                 <Icon name="map" size={22} />
               </span>
               <h2 className="mt-3 text-[14px] font-bold text-[#14243B]">
-                Data peta resmi belum tersedia
+                {activeLayer === "Logistik" && availableNeeds.length > 0
+                  ? "Kebutuhan belum memiliki koordinat"
+                  : "Data untuk lapisan ini belum tersedia"}
               </h2>
               <p className="mt-1 text-[11px] leading-5 text-[#64748B]">
-                Zona bahaya dan lokasi evakuasi hanya ditampilkan setelah
-                geometri terverifikasi tersedia. Peta ini tidak menggambar
-                radius perkiraan.
+                Data hanya ditampilkan jika tersedia dari API dan memiliki
+                koordinat resmi. Peta ini tidak menggambar radius perkiraan.
               </p>
             </div>
           )}
@@ -741,7 +817,7 @@ function PetaScreen({
             <input
               className="h-[44px] w-full rounded-[20px] border border-[#E5E7EB] bg-white px-4 text-[14px] outline-none"
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Cari gunung api, desa, atau posko..."
+              placeholder="Cari posko atau kebutuhan bantuan..."
               value={search}
             />
             <div className="mt-2 grid grid-cols-2 gap-2 md:flex md:overflow-x-auto">
@@ -754,7 +830,11 @@ function PetaScreen({
                         : "bg-white text-[#172033]"
                     }`}
                     key={layer}
-                    onClick={() => setActiveLayer(layer)}
+                    onClick={() => {
+                      setActiveLayer(layer);
+                      setSelectedNeed(undefined);
+                      setSelectedPoint(undefined);
+                    }}
                     type="button"
                   >
                     {layer}
@@ -764,8 +844,7 @@ function PetaScreen({
             </div>
           </div>
 
-          {activeLayer !== "Zona Bahaya" &&
-            activeLayer !== "Logistik" &&
+          {visiblePointLayer &&
             filteredPoints.map((point, index) => {
               const [x, y] = projectPoint(
                 [point.longitude, point.latitude],
@@ -782,7 +861,10 @@ function PetaScreen({
                         : "bg-[#627188]"
                   }`}
                   key={point.id}
-                  onClick={() => setSelectedPoint(point)}
+                  onClick={() => {
+                    setSelectedPoint(point);
+                    setSelectedNeed(undefined);
+                  }}
                   style={{
                     left: `calc(${(x / 390) * 100}% - 20px)`,
                     top: `calc(${(y / 700) * 100}% - 20px)`,
@@ -795,28 +877,61 @@ function PetaScreen({
               );
             })}
 
+          {visibleNeedsLayer &&
+            filteredNeeds.map((need) => {
+              const [x, y] = projectPoint(
+                [need.longitude, need.latitude],
+                bounds,
+              );
+              return (
+                <button
+                  aria-label={`Kebutuhan bantuan: ${need.item}`}
+                  className="absolute flex size-10 items-center justify-center rounded-full border-2 border-white bg-[#EA580C] text-white shadow"
+                  key={need.id}
+                  onClick={() => {
+                    setSelectedNeed(need);
+                    setSelectedPoint(undefined);
+                  }}
+                  style={{
+                    left: `calc(${(x / 390) * 100}% - 20px)`,
+                    top: `calc(${(y / 700) * 100}% - 20px)`,
+                  }}
+                  type="button"
+                >
+                  <Icon name="warning" size={18} />
+                </button>
+              );
+            })}
+
           <div className="absolute bottom-3 left-3 right-3 z-10 rounded-[20px] bg-white/95 p-4 shadow-xl">
             <p className="text-[11px] font-semibold text-[#627188]">
-              {activeAlert
-                ? `${activeAlert.volcanoCode ?? "Gunung api"} • ${alertLevelLabel(activeAlert.level)}`
-                : "Belum ada peringatan aktif"}
+              {displayedNeed
+                ? `Logistik • ${displayedNeed.priority ?? "Kebutuhan"}`
+                : activeAlert
+                  ? `${activeAlert.volcanoCode ?? "Gunung api"} • ${alertLevelLabel(activeAlert.level)}`
+                  : "Belum ada peringatan aktif"}
             </p>
             <h2 className="mt-1 text-[15px] font-semibold text-[#172033]">
-              {displayedPoint?.name ??
+              {displayedNeed?.item ??
+                displayedPoint?.name ??
                 activeAlert?.title ??
                 "Belum ada lokasi tersedia"}
             </h2>
             <p className="mt-1 text-[12px] leading-5 text-[#627188]">
-              {displayedPoint?.address ??
-                activeAlert?.body ??
-                "Data lokasi belum tersedia."}
+              {displayedNeed
+                ? `${displayedNeed.district ?? "Lokasi belum dicantumkan"} • ${displayedNeed.quantity - displayedNeed.fulfilled} ${displayedNeed.unit} dibutuhkan`
+                : displayedPoint?.address ??
+                  activeAlert?.body ??
+                  "Data lokasi belum tersedia."}
             </p>
             <button
               className="mt-3 h-[36px] rounded-full bg-[#F5B800] px-4 text-[12px] font-semibold text-[#172033]"
-              onClick={() => onOpenFeature("peringatan")}
+              onClick={() =>
+                onOpenFeature(displayedNeed ? "bantuan" : "peringatan")
+              }
               type="button"
             >
-              Lihat Detail
+              {displayedNeed ? "Lihat Kebutuhan" : "Lihat Detail"}
             </button>
           </div>
         </div>
@@ -1046,6 +1161,7 @@ function KeselamatanScreen({
   );
   const [status, setStatus] = useState<"SAFE" | "NEEDS_ASSISTANCE">("SAFE");
   const [pointId, setPointId] = useState("");
+  const [shareCoordinates, setShareCoordinates] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
 
@@ -1058,6 +1174,10 @@ function KeselamatanScreen({
     setSubmitting(true);
     setMessage(undefined);
     try {
+      const coordinates =
+        status === "NEEDS_ASSISTANCE" && shareCoordinates
+          ? await getCurrentCoordinates()
+          : undefined;
       await fetchJson<{ confirmation: { status: string } }>(
         "/api/v1/safety-confirmations",
         {
@@ -1068,6 +1188,8 @@ function KeselamatanScreen({
             note: selectedPoint
               ? `Lokasi evakuasi: ${selectedPoint.name}`
               : undefined,
+            ...(coordinates ?? {}),
+            locationConsent: Boolean(coordinates),
           }),
         },
       );
@@ -1186,11 +1308,26 @@ function KeselamatanScreen({
                   Membutuhkan Bantuan
                 </span>
                 <span className="block text-[12px] text-[#627188]">
-                  Kirim sinyal darurat dan koordinat ke tim SAR
+                  Kirim sinyal darurat. Koordinat hanya dibagikan dengan izin Anda.
                 </span>
               </span>
             </button>
           </section>
+
+          {status === "NEEDS_ASSISTANCE" && (
+            <label className="flex items-start gap-3 rounded-[20px] border border-[#FECACA] bg-[#FEF2F2] p-4 text-[12px] leading-5 text-[#7F1D1D]">
+              <input
+                checked={shareCoordinates}
+                className="mt-1 size-4 accent-[#DC2626]"
+                onChange={(event) => setShareCoordinates(event.target.checked)}
+                type="checkbox"
+              />
+              <span>
+                Saya mengizinkan koordinat perangkat dikirim bersama sinyal
+                bantuan. Lokasi diminta saat konfirmasi dikirim.
+              </span>
+            </label>
+          )}
 
           <section className="rounded-[20px] border border-[#E5E7EB] bg-white p-4">
             <label className="block text-[12px] font-semibold text-[#172033]">
@@ -1245,10 +1382,15 @@ function ReportScreen({
   const { data, loading, error, reload } = useApiData<{ reports: ReportItem[] }>(
     "/api/v1/reports",
   );
+  const volcanoes = useApiData<{
+    volcanoes: Array<{ code: string; name: string }>;
+  }>("/api/v1/volcanoes");
   const [category, setCategory] = useState("Lainnya");
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
   const [urgency, setUrgency] = useState("");
+  const [volcanoCode, setVolcanoCode] = useState("");
+  const [shareCoordinates, setShareCoordinates] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
 
@@ -1275,11 +1417,18 @@ function ReportScreen({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!urgency) {
+      setMessage("Pilih tingkat urgensi laporan.");
+      return;
+    }
     setSubmitting(true);
     setMessage(undefined);
 
     try {
       const categoryData = categoryMap[category];
+      const coordinates = shareCoordinates
+        ? await getCurrentCoordinates()
+        : undefined;
       await fetchJson<{ report: ReportItem }>("/api/v1/reports", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1287,8 +1436,10 @@ function ReportScreen({
           type: categoryData.type,
           title: categoryData.title,
           description: `${description}\nLokasi: ${location}\nUrgensi: ${urgency}`,
+          ...(volcanoCode ? { volcanoCode } : {}),
+          ...(coordinates ?? {}),
           mediaUrls: [],
-          locationConsent: false,
+          locationConsent: Boolean(coordinates),
         }),
       });
       setMessage("Laporan darurat berhasil dikirim.");
@@ -1365,11 +1516,44 @@ function ReportScreen({
                 value={location}
               />
             </label>
+            <label className="mt-3 flex items-start gap-3 text-[12px] leading-5 text-[#627188]">
+              <input
+                checked={shareCoordinates}
+                className="mt-1 size-4 accent-[#F5B800]"
+                onChange={(event) => setShareCoordinates(event.target.checked)}
+                type="checkbox"
+              />
+              <span>
+                Izinkan koordinat perangkat dikirim bersama laporan. Lokasi
+                diminta saat laporan dikirim.
+              </span>
+            </label>
+            <label className="mt-4 block text-[12px] font-semibold text-[#172033]">
+              Gunung api terkait (opsional)
+              <select
+                className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-[14px] font-normal"
+                onChange={(event) => setVolcanoCode(event.target.value)}
+                value={volcanoCode}
+              >
+                <option value="">Tidak dipilih</option>
+                {volcanoes.data?.volcanoes?.map((volcano) => (
+                  <option key={volcano.code} value={volcano.code}>
+                    {volcano.name} ({volcano.code})
+                  </option>
+                ))}
+              </select>
+            </label>
+            {volcanoes.error && (
+              <p className="mt-2 text-[11px] text-[#DC2626]" role="alert">
+                Data gunung tidak tersedia; laporan tetap dapat dikirim tanpa
+                memilih gunung.
+              </p>
+            )}
           </section>
 
           <section className="rounded-[20px] border border-[#E5E7EB] bg-white p-4">
             <p className="text-[12px] font-semibold text-[#172033]">
-              Tingkat Urgensi
+              Tingkat Urgensi (dicatat dalam deskripsi laporan)
             </p>
             <div className="mt-3 flex gap-2">
               {["Rendah", "Sedang", "Tinggi", "Kritis"].map((item) => (
@@ -1803,9 +1987,6 @@ function ProfileScreen({
                     {user.name}
                   </h2>
                   <p className="mt-1 text-[12px] text-[#627188]">{user.email}</p>
-                  <span className="mt-2 inline-block rounded-full bg-[#DCFCE7] px-3 py-1 text-[11px] font-semibold text-[#166534]">
-                    Terverifikasi
-                  </span>
                 </div>
               </div>
             </section>
@@ -1858,8 +2039,124 @@ function NotificationScreen({ onBack }: { onBack: () => void }) {
   const { data, loading, error, reload } = useApiData<{
     notifications: NotificationItem[];
   }>("/api/v1/notifications");
+  const pushSubscriptions = useApiData<{
+    subscriptions: Array<{ id: string; platform: "WEB" | "ANDROID" | "IOS" }>;
+  }>("/api/v1/push-subscriptions");
   const [markingId, setMarkingId] = useState<string>();
   const [message, setMessage] = useState<string>();
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMessage, setPushMessage] = useState<string>();
+  const [pushError, setPushError] = useState(false);
+
+  async function getWebPushContext() {
+    if (!("serviceWorker" in navigator) || !("Notification" in window)) {
+      throw new Error("Browser ini belum mendukung notifikasi push.");
+    }
+
+    const config = await fetchJson<{
+      config: {
+        apiKey: string;
+        authDomain: string;
+        projectId: string;
+        messagingSenderId: string;
+        appId: string;
+      };
+      vapidKey: string;
+    }>("/api/v1/push-subscriptions/config");
+    const [appSdk, messagingSdk] = await Promise.all([
+      import("@firebase/app"),
+      import("@firebase/messaging"),
+    ]);
+    if (!(await messagingSdk.isSupported())) {
+      throw new Error("Browser ini tidak mendukung Firebase Cloud Messaging.");
+    }
+    const app =
+      appSdk.getApps().find((candidate) => candidate.name === "kentong-web") ??
+      appSdk.initializeApp(config.config, "kentong-web");
+    const messaging = messagingSdk.getMessaging(app);
+    const serviceWorkerRegistration =
+      await navigator.serviceWorker.register("/firebase-messaging-sw.js");
+    return {
+      config,
+      messaging,
+      messagingSdk,
+      serviceWorkerRegistration,
+    };
+  }
+
+  async function enablePush() {
+    setPushBusy(true);
+    setPushError(false);
+    setPushMessage(undefined);
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        throw new Error("Izin notifikasi tidak diberikan.");
+      }
+      const { config, messaging, messagingSdk, serviceWorkerRegistration } =
+        await getWebPushContext();
+      const token = await messagingSdk.getToken(messaging, {
+        vapidKey: config.vapidKey,
+        serviceWorkerRegistration,
+      });
+      if (!token) {
+        throw new Error("Browser tidak memberikan token notifikasi.");
+      }
+      await fetchJson("/api/v1/push-subscriptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, platform: "WEB" }),
+      });
+      setPushMessage("Notifikasi push aktif di perangkat ini.");
+      pushSubscriptions.reload();
+    } catch (requestError) {
+      setPushError(true);
+      setPushMessage(
+        requestError instanceof Error
+          ? requestError.message
+          : "Notifikasi push gagal diaktifkan.",
+      );
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function disablePush() {
+    setPushBusy(true);
+    setPushError(false);
+    setPushMessage(undefined);
+    try {
+      if (Notification.permission !== "granted") {
+        throw new Error("Izin notifikasi browser sudah tidak aktif.");
+      }
+      const { config, messaging, messagingSdk, serviceWorkerRegistration } =
+        await getWebPushContext();
+      const token = await messagingSdk.getToken(messaging, {
+        vapidKey: config.vapidKey,
+        serviceWorkerRegistration,
+      });
+      if (!token) {
+        throw new Error("Token perangkat tidak ditemukan.");
+      }
+      await fetchJson("/api/v1/push-subscriptions", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      await messagingSdk.deleteToken(messaging);
+      setPushMessage("Notifikasi push dinonaktifkan di perangkat ini.");
+      pushSubscriptions.reload();
+    } catch (requestError) {
+      setPushError(true);
+      setPushMessage(
+        requestError instanceof Error
+          ? requestError.message
+          : "Notifikasi push gagal dinonaktifkan.",
+      );
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   async function markRead(id: string) {
     setMarkingId(id);
@@ -1899,6 +2196,56 @@ function NotificationScreen({ onBack }: { onBack: () => void }) {
           {message}
         </p>
       )}
+      <section className="mb-4 rounded-[20px] border border-[#E5E7EB] bg-white p-4">
+        <div className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#FFF3C4] text-[#172033]">
+            <Icon name="bell" size={19} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[14px] font-semibold text-[#172033]">
+              Notifikasi perangkat
+            </h2>
+            <p className="mt-1 text-[12px] leading-5 text-[#627188]">
+              {pushSubscriptions.loading
+                ? "Memeriksa status perangkat..."
+                : `${pushSubscriptions.data?.subscriptions?.filter((item) => item.platform === "WEB").length ?? 0} perangkat web terdaftar`}
+            </p>
+            {pushSubscriptions.error && (
+              <p className="mt-1 text-[11px] text-[#DC2626]" role="alert">
+                {pushSubscriptions.error}
+              </p>
+            )}
+            {pushMessage && (
+              <p
+                className={`mt-2 text-[12px] ${
+                  pushError ? "text-[#DC2626]" : "text-[#166534]"
+                }`}
+                role={pushError ? "alert" : "status"}
+              >
+                {pushMessage}
+              </p>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                className="rounded-full bg-[#172033] px-3 py-2 text-[11px] font-semibold text-white disabled:opacity-60"
+                disabled={pushBusy || pushSubscriptions.loading}
+                onClick={() => void enablePush()}
+                type="button"
+              >
+                {pushBusy ? "Memproses..." : "Aktifkan di perangkat ini"}
+              </button>
+              <button
+                className="rounded-full border border-[#E5E7EB] px-3 py-2 text-[11px] font-semibold text-[#627188] disabled:opacity-60"
+                disabled={pushBusy || pushSubscriptions.loading}
+                onClick={() => void disablePush()}
+                type="button"
+              >
+                Nonaktifkan di perangkat ini
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {!loading && !error && (
         <div className="space-y-3">

@@ -106,9 +106,7 @@ export async function dispatchPendingNotifications(limit = 10) {
             data: {
               title: notification.title,
               body: notification.body.slice(0, 300),
-              url: notification.alertId
-                ? `/alerts/${notification.alertId}`
-                : "/notifications",
+              url: "/",
             },
             ...(subscription.platform === "WEB"
               ? {}
