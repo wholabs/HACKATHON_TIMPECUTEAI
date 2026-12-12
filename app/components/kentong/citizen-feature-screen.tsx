@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import {
   useCallback,
   createContext,
@@ -17,6 +18,8 @@ import {
   type MobileNavKey,
 } from "./mobile-bottom-nav";
 import { KentongMark } from "./brand";
+
+const DisasterMap = dynamic(() => import("./disaster-map"), { ssr: false });
 
 export type CitizenFeatureKey =
   | "peringatan"
@@ -100,9 +103,15 @@ type ReportItem = {
   id: string;
   title: string;
   description: string;
+  urgency: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
   status: string;
   type: string;
   createdAt: string;
+  attachments?: Array<{
+    id: string;
+    contentType: string;
+    createdAt: string;
+  }>;
 };
 
 type NotificationItem = {
@@ -145,10 +154,6 @@ type ApiResponse = {
   message?: string;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
   const rawBody = await response.text();
@@ -184,7 +189,7 @@ function getCurrentCoordinates(): Promise<{
       (error) => {
         const message =
           error.code === error.PERMISSION_DENIED
-            ? "Izin lokasi ditolak. Aktifkan izin lokasi atau batalkan pilihan berbagi koordinat."
+            ? "Izin lokasi ditolak. Aktifkan izin lokasi pada browser atau perangkat."
             : error.code === error.TIMEOUT
               ? "Waktu permintaan lokasi habis. Coba lagi."
               : "Lokasi perangkat tidak dapat diperoleh.";
@@ -280,107 +285,6 @@ function alertLevelIndex(level?: AlertItem["level"]) {
   }
 }
 
-type GeoJsonPoint = [number, number];
-type GeoJsonRing = GeoJsonPoint[];
-type GeoJsonGeometry =
-  | { type: "Polygon"; coordinates: GeoJsonRing[] }
-  | { type: "MultiPolygon"; coordinates: GeoJsonRing[][] };
-
-function isCoordinate(value: unknown): value is GeoJsonPoint {
-    return (
-      Array.isArray(value) &&
-      value.length >= 2 &&
-      typeof value[0] === "number" &&
-      typeof value[1] === "number"
-    );
-}
-
-function isRing(value: unknown): value is GeoJsonRing {
-    return Array.isArray(value) && value.every(isCoordinate);
-}
-
-function isPolygon(value: unknown): value is GeoJsonRing[] {
-    return Array.isArray(value) && value.every(isRing);
-}
-
-function isMultiPolygon(value: unknown): value is GeoJsonRing[][] {
-    return Array.isArray(value) && value.every(isPolygon);
-}
-
-function parseGeoJson(value: unknown): GeoJsonGeometry | undefined {
-    if (!isRecord(value)) return undefined;
-    if (value.type === "Polygon" && isPolygon(value.coordinates)) {
-      return { type: "Polygon", coordinates: value.coordinates };
-    }
-    if (value.type === "MultiPolygon" && isMultiPolygon(value.coordinates)) {
-      return { type: "MultiPolygon", coordinates: value.coordinates };
-    }
-    return undefined;
-}
-
-function geometryRings(geometry?: GeoJsonGeometry) {
-    if (!geometry) return [];
-    if (geometry.type === "Polygon") {
-      return geometry.coordinates;
-    }
-    return geometry.coordinates.flat();
-}
-
-function geometryBounds(
-  zones: HazardZone[],
-  points: EvacuationPoint[],
-  needs: AidNeed[] = [],
-) {
-    const coordinates = zones.flatMap((zone) =>
-      geometryRings(parseGeoJson(zone.geometryGeoJson)).flat(),
-    );
-    points.forEach((point) => coordinates.push([point.longitude, point.latitude]));
-    needs.forEach((need) => {
-      if (need.longitude !== null && need.longitude !== undefined &&
-        need.latitude !== null && need.latitude !== undefined) {
-        coordinates.push([need.longitude, need.latitude]);
-      }
-    });
-
-    if (coordinates.length === 0) {
-      return { minLon: 110, maxLon: 111, minLat: -8, maxLat: -7 };
-    }
-
-    const longitude = coordinates.map(([lon]) => lon);
-    const latitude = coordinates.map(([, lat]) => lat);
-    return {
-      minLon: Math.min(...longitude),
-      maxLon: Math.max(...longitude),
-      minLat: Math.min(...latitude),
-      maxLat: Math.max(...latitude),
-    };
-}
-
-function projectPoint(
-    point: GeoJsonPoint,
-    bounds: ReturnType<typeof geometryBounds>,
-  ) {
-    const lonRange = Math.max(bounds.maxLon - bounds.minLon, 0.001);
-    const latRange = Math.max(bounds.maxLat - bounds.minLat, 0.001);
-    return [
-      ((point[0] - bounds.minLon) / lonRange) * 390,
-      ((bounds.maxLat - point[1]) / latRange) * 700,
-    ] as const;
-}
-
-function zoneSvgPaths(zones: HazardZone[], bounds: ReturnType<typeof geometryBounds>) {
-    return zones.flatMap((zone) =>
-      geometryRings(parseGeoJson(zone.geometryGeoJson)).map((ring) =>
-        ring
-          .map((point, index) => {
-            const [x, y] = projectPoint(point, bounds);
-            return `${index === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-          })
-          .join(" ") + " Z",
-      ),
-    );
-}
-
 function reportStatusLabel(status: string) {
   switch (status) {
     case "SUBMITTED":
@@ -395,6 +299,19 @@ function reportStatusLabel(status: string) {
       return "Ditolak";
     default:
       return status;
+  }
+}
+
+function reportUrgencyLabel(urgency: ReportItem["urgency"]) {
+  switch (urgency) {
+    case "CRITICAL":
+      return "Kritis";
+    case "HIGH":
+      return "Tinggi";
+    case "MEDIUM":
+      return "Sedang";
+    case "LOW":
+      return "Rendah";
   }
 }
 
@@ -492,7 +409,7 @@ function FeaturePageShell({
             </span>
             <span className="relative block h-[72px]">
               <Image
-                alt="Ilustrasi pemandangan Gunung Merapi"
+                alt="Ilustrasi gunung api"
                 className="object-cover object-[center_57%]"
                 fill
                 sizes="166px"
@@ -704,238 +621,189 @@ function PetaScreen({
   const points = useApiData<{ points: EvacuationPoint[] }>(
     "/api/v1/evacuation-points",
   );
-  const alerts = useApiData<{ alerts: AlertItem[] }>("/api/v1/alerts");
   const needs = useApiData<{ needs: AidNeed[] }>("/api/v1/aid-needs");
-  const [activeLayer, setActiveLayer] = useState("Semua Lapisan");
+  const volcanoes = useApiData<{
+    volcanoes: Array<{
+      code: string;
+      name: string;
+      latitude: number | null;
+      longitude: number | null;
+      activityStatus: string | null;
+      lastFetchedAt: string;
+    }>;
+  }>("/api/v1/volcanoes");
+  const [activeLayer, setActiveLayer] = useState<
+    "all" | "volcanoes" | "zones" | "evacuation" | "aid"
+  >("all");
   const [search, setSearch] = useState("");
-  const [selectedPoint, setSelectedPoint] = useState<EvacuationPoint>();
-  const [selectedNeed, setSelectedNeed] = useState<AidNeed>();
-  const availableNeeds = needs.data?.needs ?? [];
-  const mappedNeeds = availableNeeds.filter(
-    (need): need is AidNeed & { latitude: number; longitude: number } =>
-      need.latitude !== null &&
-      need.latitude !== undefined &&
-      need.longitude !== null &&
-      need.longitude !== undefined,
-  );
-  const bounds = geometryBounds(
-    activeLayer === "Pengungsian" || activeLayer === "Logistik"
-      ? []
-      : zones.data?.zones ?? [],
-    activeLayer === "Zona Bahaya" || activeLayer === "Logistik"
-      ? []
-      : points.data?.points ?? [],
-    activeLayer === "Semua Lapisan" || activeLayer === "Logistik"
-      ? mappedNeeds
-      : [],
-  );
-  const zonePaths = zoneSvgPaths(zones.data?.zones ?? [], bounds);
-
-  const filteredPoints =
-    points.data?.points?.filter((point) =>
-      `${point.name} ${point.address}`
-        .toLowerCase()
-        .includes(search.toLowerCase()),
-    ) ?? [];
-  const filteredNeeds = mappedNeeds.filter((need) =>
-    `${need.item} ${need.description ?? ""} ${need.district ?? ""}`
-      .toLowerCase()
-      .includes(search.toLowerCase()),
-  );
-  const visibleZoneLayer =
-    activeLayer === "Semua Lapisan" || activeLayer === "Zona Bahaya";
-  const visiblePointLayer =
-    activeLayer === "Semua Lapisan" || activeLayer === "Pengungsian";
-  const visibleNeedsLayer =
-    activeLayer === "Semua Lapisan" || activeLayer === "Logistik";
-  const hasVisibleMapData =
-    (visibleZoneLayer && zonePaths.length > 0) ||
-    (visiblePointLayer && filteredPoints.length > 0) ||
-    (visibleNeedsLayer && filteredNeeds.length > 0);
-  const displayedNeed =
-    selectedNeed ??
-    (activeLayer === "Logistik" ? filteredNeeds[0] : undefined);
-  const displayedPoint =
-    selectedPoint ?? (visiblePointLayer ? filteredPoints[0] : undefined);
-  const activeAlert = alerts.data?.alerts?.[0];
+  const [currentLocation, setCurrentLocation] = useState<{
+    latitude: number;
+    longitude: number;
+  }>();
+  const [locationMessage, setLocationMessage] = useState<string>();
+  const [locating, setLocating] = useState(false);
   const loading =
-    zones.loading || points.loading || alerts.loading || needs.loading;
-  const error = zones.error ?? points.error ?? alerts.error ?? needs.error;
+    zones.loading ||
+    points.loading ||
+    needs.loading ||
+    volcanoes.loading;
+  const error =
+    zones.error ??
+    points.error ??
+    needs.error ??
+    volcanoes.error;
+  const query = search.trim().toLocaleLowerCase("id-ID");
+  const volcanoList = (volcanoes.data?.volcanoes ?? []).filter((volcano) =>
+    `${volcano.name} ${volcano.code}`.toLocaleLowerCase("id-ID").includes(query),
+  );
+  const zoneList = (zones.data?.zones ?? []).filter((zone) =>
+    `${zone.name} ${zone.volcanoCode}`
+      .toLocaleLowerCase("id-ID")
+      .includes(query),
+  );
+  const pointList = (points.data?.points ?? []).filter((point) =>
+    `${point.name} ${point.address}`.toLocaleLowerCase("id-ID").includes(query),
+  );
+  const needList = (needs.data?.needs ?? []).filter((need) =>
+    `${need.item} ${need.description ?? ""} ${need.district ?? ""}`
+      .toLocaleLowerCase("id-ID")
+      .includes(query),
+  );
+  const locatedVolcanoCount = volcanoList.filter(
+    (volcano) =>
+      volcano.latitude !== null &&
+      volcano.longitude !== null &&
+      Number.isFinite(volcano.latitude) &&
+      Number.isFinite(volcano.longitude),
+  ).length;
+
+  async function locateMe() {
+    setLocating(true);
+    setLocationMessage(undefined);
+    try {
+      setCurrentLocation(await getCurrentCoordinates());
+    } catch (locationError) {
+      setLocationMessage(
+        locationError instanceof Error
+          ? locationError.message
+          : "Lokasi perangkat tidak dapat diperoleh.",
+      );
+    } finally {
+      setLocating(false);
+    }
+  }
 
   return (
     <FeaturePageShell title="Peta Bencana" onBack={onBack}>
       {loading && <LoadingState />}
       {error && <ErrorState message={error} />}
-
-      {!loading && !error && (
-        <div className="relative min-h-[560px] overflow-hidden rounded-[20px] border border-[#E5E7EB] bg-[#F1F5F9] md:min-h-[700px]">
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-[linear-gradient(0deg,transparent_24px,#DCE5EC_25px,transparent_26px),linear-gradient(90deg,transparent_24px,#DCE5EC_25px,transparent_26px)] bg-[size:26px_26px] opacity-55"
+      <section className="space-y-3">
+        <div className="relative h-[580px] overflow-hidden rounded-[20px] border border-[#E5E7EB] bg-[#F1F5F9] md:h-[700px]">
+          <DisasterMap
+            activeLayer={activeLayer}
+            aidNeeds={needList}
+            currentLocation={currentLocation}
+            evacuationPoints={pointList}
+            volcanoes={volcanoList}
+            zones={zoneList}
           />
-
-          {activeLayer !== "Pengungsian" &&
-            activeLayer !== "Logistik" &&
-            zonePaths.length > 0 && (
-              <svg
-                aria-hidden="true"
-                className="absolute inset-0 h-full w-full"
-                preserveAspectRatio="none"
-                viewBox="0 0 390 700"
-              >
-                {zonePaths.map((path, index) => (
-                  <path
-                    d={path}
-                    fill="#DC2626"
-                    fillOpacity="0.22"
-                    key={`${path}-${index}`}
-                    stroke="#DC2626"
-                    strokeWidth="2"
-                  />
-                ))}
-              </svg>
-            )}
-
-          {!hasVisibleMapData && (
-            <div className="absolute inset-x-6 top-1/2 z-10 mx-auto max-w-[320px] -translate-y-1/2 rounded-[20px] border border-white bg-white/95 p-5 text-center shadow-[0_8px_24px_rgba(20,36,59,0.08)]">
-              <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-[#EAF1FF] text-[#3979D9]">
-                <Icon name="map" size={22} />
-              </span>
-              <h2 className="mt-3 text-[14px] font-bold text-[#14243B]">
-                {activeLayer === "Logistik" && availableNeeds.length > 0
-                  ? "Kebutuhan belum memiliki koordinat"
-                  : "Data untuk lapisan ini belum tersedia"}
-              </h2>
-              <p className="mt-1 text-[11px] leading-5 text-[#64748B]">
-                Data hanya ditampilkan jika tersedia dari API dan memiliki
-                koordinat resmi. Peta ini tidak menggambar radius perkiraan.
-              </p>
-            </div>
-          )}
-
-          <div className="absolute inset-x-0 top-0 z-10 p-3">
+          <div className="absolute inset-x-3 top-3 z-[1000] flex gap-2 pl-12">
             <input
-              className="h-[44px] w-full rounded-[20px] border border-[#E5E7EB] bg-white px-4 text-[14px] outline-none"
+              aria-label="Cari lokasi di peta"
+              className="h-[44px] min-w-0 flex-1 rounded-[14px] border border-[#E5E7EB] bg-white px-3 text-[13px] shadow"
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Cari posko atau kebutuhan bantuan..."
+              placeholder="Cari gunung, posko, wilayah, atau logistik..."
               value={search}
             />
-            <div className="mt-2 grid grid-cols-2 gap-2 md:flex md:overflow-x-auto">
-              {["Semua Lapisan", "Zona Bahaya", "Pengungsian", "Logistik"].map(
-                (layer) => (
-                  <button
-                    className={`min-h-10 w-full rounded-full px-3 py-2 text-[11px] font-semibold md:w-auto md:shrink-0 ${
-                      activeLayer === layer
-                        ? "bg-[#F5B800] text-[#172033]"
-                        : "bg-white text-[#172033]"
-                    }`}
-                    key={layer}
-                    onClick={() => {
-                      setActiveLayer(layer);
-                      setSelectedNeed(undefined);
-                      setSelectedPoint(undefined);
-                    }}
-                    type="button"
-                  >
-                    {layer}
-                  </button>
-                ),
-              )}
-            </div>
-          </div>
-
-          {visiblePointLayer &&
-            filteredPoints.map((point, index) => {
-              const [x, y] = projectPoint(
-                [point.longitude, point.latitude],
-                bounds,
-              );
-              return (
-                <button
-                  aria-label={point.name}
-                  className={`absolute flex size-10 items-center justify-center rounded-full border-2 border-white text-white shadow ${
-                    point.status === "OPEN"
-                      ? "bg-[#16A34A]"
-                      : point.status === "FULL"
-                        ? "bg-[#DC2626]"
-                        : "bg-[#627188]"
-                  }`}
-                  key={point.id}
-                  onClick={() => {
-                    setSelectedPoint(point);
-                    setSelectedNeed(undefined);
-                  }}
-                  style={{
-                    left: `calc(${(x / 390) * 100}% - 20px)`,
-                    top: `calc(${(y / 700) * 100}% - 20px)`,
-                  }}
-                  type="button"
-                >
-                  <Icon name="location" size={18} />
-                  <span className="sr-only">{index + 1}</span>
-                </button>
-              );
-            })}
-
-          {visibleNeedsLayer &&
-            filteredNeeds.map((need) => {
-              const [x, y] = projectPoint(
-                [need.longitude, need.latitude],
-                bounds,
-              );
-              return (
-                <button
-                  aria-label={`Kebutuhan bantuan: ${need.item}`}
-                  className="absolute flex size-10 items-center justify-center rounded-full border-2 border-white bg-[#EA580C] text-white shadow"
-                  key={need.id}
-                  onClick={() => {
-                    setSelectedNeed(need);
-                    setSelectedPoint(undefined);
-                  }}
-                  style={{
-                    left: `calc(${(x / 390) * 100}% - 20px)`,
-                    top: `calc(${(y / 700) * 100}% - 20px)`,
-                  }}
-                  type="button"
-                >
-                  <Icon name="warning" size={18} />
-                </button>
-              );
-            })}
-
-          <div className="absolute bottom-3 left-3 right-3 z-10 rounded-[20px] bg-white/95 p-4 shadow-xl">
-            <p className="text-[11px] font-semibold text-[#627188]">
-              {displayedNeed
-                ? `Logistik • ${displayedNeed.priority ?? "Kebutuhan"}`
-                : activeAlert
-                  ? `${activeAlert.volcanoCode ?? "Gunung api"} • ${alertLevelLabel(activeAlert.level)}`
-                  : "Belum ada peringatan aktif"}
-            </p>
-            <h2 className="mt-1 text-[15px] font-semibold text-[#172033]">
-              {displayedNeed?.item ??
-                displayedPoint?.name ??
-                activeAlert?.title ??
-                "Belum ada lokasi tersedia"}
-            </h2>
-            <p className="mt-1 text-[12px] leading-5 text-[#627188]">
-              {displayedNeed
-                ? `${displayedNeed.district ?? "Lokasi belum dicantumkan"} • ${displayedNeed.quantity - displayedNeed.fulfilled} ${displayedNeed.unit} dibutuhkan`
-                : displayedPoint?.address ??
-                  activeAlert?.body ??
-                  "Data lokasi belum tersedia."}
-            </p>
             <button
-              className="mt-3 h-[36px] rounded-full bg-[#F5B800] px-4 text-[12px] font-semibold text-[#172033]"
-              onClick={() =>
-                onOpenFeature(displayedNeed ? "bantuan" : "peringatan")
-              }
+              aria-label={locating ? "Mencari lokasi" : "Tampilkan lokasi saya"}
+              className="h-[44px] shrink-0 rounded-[14px] bg-white px-3 text-[12px] font-semibold text-[#172033] shadow disabled:opacity-60"
+              disabled={locating}
+              onClick={() => void locateMe()}
               type="button"
             >
-              {displayedNeed ? "Lihat Kebutuhan" : "Lihat Detail"}
+              {locating ? "Mencari…" : "Lokasi saya"}
             </button>
           </div>
+          <div className="absolute inset-x-3 top-[60px] z-[1000] flex gap-2 overflow-x-auto pb-1">
+            {[
+              ["all", "Semua"],
+              ["volcanoes", "Gunung Api"],
+              ["zones", "Zona Bahaya"],
+              ["evacuation", "Pengungsian"],
+              ["aid", "Logistik"],
+            ].map(([layer, label]) => (
+              <button
+                aria-pressed={activeLayer === layer}
+                className={`shrink-0 rounded-full px-3 py-2 text-[11px] font-semibold shadow ${
+                  activeLayer === layer
+                    ? "bg-[#F5B800] text-[#172033]"
+                    : "bg-white text-[#172033]"
+                }`}
+                key={layer}
+                onClick={() =>
+                  setActiveLayer(
+                    layer as "all" | "volcanoes" | "zones" | "evacuation" | "aid",
+                  )
+                }
+                type="button"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-      )}
+        {locationMessage && (
+          <p className="rounded-xl bg-red-50 px-3 py-2 text-[12px] text-red-700" role="alert">
+            {locationMessage}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-[#E5E7EB] bg-white px-4 py-3 text-[11px] text-[#627188]">
+          <span>
+            MAGMA Indonesia/PVMBG • {locatedVolcanoCount} titik gunung dengan koordinat
+          </span>
+          {currentLocation ? (
+            <button
+              className="font-semibold text-[#2563EB]"
+              onClick={() => setCurrentLocation(undefined)}
+              type="button"
+            >
+              Hapus lokasi saya dari peta
+            </button>
+          ) : (
+            <span>Lokasi hanya diminta setelah Anda menekan “Lokasi saya”.</span>
+          )}
+        </div>
+        <p className="text-[10px] text-[#627188]">
+          Peta ©{" "}
+          <a
+            className="underline"
+            href="https://www.openstreetmap.org/copyright"
+            rel="noreferrer"
+            target="_blank"
+          >
+            OpenStreetMap contributors
+          </a>
+          . Zona bahaya dan lokasi gunung hanya ditampilkan bila tersedia dari
+          sumber backend; lokasi perangkat tidak disimpan.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            className="rounded-full bg-[#F5B800] px-4 py-2 text-[12px] font-semibold text-[#172033]"
+            onClick={() => onOpenFeature("evakuasi")}
+            type="button"
+          >
+            Daftar titik evakuasi
+          </button>
+          <button
+            className="rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-[12px] font-semibold text-[#172033]"
+            onClick={() => onOpenFeature("peringatan")}
+            type="button"
+          >
+            Lihat peringatan
+          </button>
+        </div>
+      </section>
     </FeaturePageShell>
   );
 }
@@ -1391,6 +1259,7 @@ function ReportScreen({
   const [urgency, setUrgency] = useState("");
   const [volcanoCode, setVolcanoCode] = useState("");
   const [shareCoordinates, setShareCoordinates] = useState(false);
+  const [attachments, setAttachments] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
 
@@ -1414,6 +1283,12 @@ function ReportScreen({
     },
     Lainnya: { type: "CONDITION", title: "Laporan Kondisi Lapangan" },
   };
+  const urgencyMap: Record<string, ReportItem["urgency"]> = {
+    Rendah: "LOW",
+    Sedang: "MEDIUM",
+    Tinggi: "HIGH",
+    Kritis: "CRITICAL",
+  };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1429,20 +1304,38 @@ function ReportScreen({
       const coordinates = shareCoordinates
         ? await getCurrentCoordinates()
         : undefined;
-      await fetchJson<{ report: ReportItem }>("/api/v1/reports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: categoryData.type,
-          title: categoryData.title,
-          description: `${description}\nLokasi: ${location}\nUrgensi: ${urgency}`,
-          ...(volcanoCode ? { volcanoCode } : {}),
-          ...(coordinates ?? {}),
-          mediaUrls: [],
-          locationConsent: Boolean(coordinates),
-        }),
-      });
+      const reportData = {
+        type: categoryData.type,
+        title: categoryData.title,
+        description,
+        locationDescription: location,
+        urgency: urgencyMap[urgency],
+        ...(volcanoCode ? { volcanoCode } : {}),
+        ...(coordinates ?? {}),
+        locationConsent: Boolean(coordinates),
+      };
+      if (attachments.length > 0) {
+        const formData = new FormData();
+        Object.entries(reportData).forEach(([key, value]) => {
+          formData.append(key, String(value));
+        });
+        attachments.forEach((file) => formData.append("attachments", file));
+        await fetchJson<{ report: ReportItem }>("/api/v1/reports", {
+          method: "POST",
+          body: formData,
+        });
+      } else {
+        await fetchJson<{ report: ReportItem }>("/api/v1/reports", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(reportData),
+        });
+      }
       setMessage("Laporan darurat berhasil dikirim.");
+      setDescription("");
+      setLocation("");
+      setUrgency("");
+      setAttachments([]);
       reload();
     } catch (requestError) {
       setMessage(
@@ -1501,9 +1394,58 @@ function ReportScreen({
             <p className="text-[12px] font-semibold text-[#172033]">
               Unggah Foto Bukti
             </p>
-            <div className="mt-2 rounded-[16px] border-2 border-dashed border-[#E5E7EB] bg-[#F8FAFC] px-4 py-5 text-center text-[12px] text-[#627188]">
-              Upload foto belum tersedia pada API saat ini.
-            </div>
+            <label className="mt-2 block cursor-pointer rounded-[16px] border-2 border-dashed border-[#E5E7EB] bg-[#F8FAFC] px-4 py-5 text-center text-[12px] text-[#627188]">
+              <span>Pilih hingga 3 foto JPEG, PNG, atau WebP (maks. 4 MB/foto)</span>
+              <input
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                multiple
+                onChange={(event) => {
+                  const selected = Array.from(event.target.files ?? []);
+                  if (selected.length > 3) {
+                    setMessage("Maksimal tiga foto bukti dapat dipilih.");
+                    setAttachments(selected.slice(0, 3));
+                  } else if (
+                    selected.some((file) => file.size > 4 * 1024 * 1024)
+                  ) {
+                    setMessage("Ukuran setiap foto maksimal 4 MB.");
+                    setAttachments(
+                      selected.filter((file) => file.size <= 4 * 1024 * 1024),
+                    );
+                  } else {
+                    setMessage(undefined);
+                    setAttachments(selected);
+                  }
+                }}
+                type="file"
+              />
+            </label>
+            {attachments.length > 0 && (
+              <ul className="mt-2 space-y-2">
+                {attachments.map((file, index) => (
+                  <li
+                    className="flex items-center justify-between gap-2 rounded-[12px] bg-[#F1F5F9] px-3 py-2 text-[11px] text-[#172033]"
+                    key={`${file.name}-${file.lastModified}`}
+                  >
+                    <span className="truncate">
+                      {file.name} • {(file.size / (1024 * 1024)).toFixed(1)} MB
+                    </span>
+                    <button
+                      aria-label={`Hapus foto ${file.name}`}
+                      className="shrink-0 font-semibold text-[#DC2626]"
+                      onClick={() =>
+                        setAttachments((current) =>
+                          current.filter((_, fileIndex) => fileIndex !== index),
+                        )
+                      }
+                      type="button"
+                    >
+                      Hapus
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <section className="rounded-[20px] border border-[#E5E7EB] bg-white p-4">
@@ -1553,7 +1495,7 @@ function ReportScreen({
 
           <section className="rounded-[20px] border border-[#E5E7EB] bg-white p-4">
             <p className="text-[12px] font-semibold text-[#172033]">
-              Tingkat Urgensi (dicatat dalam deskripsi laporan)
+              Tingkat Urgensi
             </p>
             <div className="mt-3 flex gap-2">
               {["Rendah", "Sedang", "Tinggi", "Kritis"].map((item) => (
@@ -1606,8 +1548,24 @@ function ReportScreen({
           </h2>
           <p className="mt-1 text-[12px] text-[#627188]">
             {reportStatusLabel(latestReport.status)} •{" "}
+            Urgensi {reportUrgencyLabel(latestReport.urgency)} •{" "}
             {formatRelativeTime(latestReport.createdAt)}
           </p>
+          {latestReport.attachments?.length ? (
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {latestReport.attachments.map((attachment) => (
+                <Image
+                  alt="Foto bukti laporan"
+                  className="h-36 w-full rounded-[12px] object-cover"
+                  height={288}
+                  key={attachment.id}
+                  src={`/api/v1/reports/${encodeURIComponent(latestReport.id)}/attachments/${encodeURIComponent(attachment.id)}`}
+                  unoptimized
+                  width={384}
+                />
+              ))}
+            </div>
+          ) : null}
         </section>
       )}
     </FeaturePageShell>

@@ -7,6 +7,8 @@ import {
   magmaRateLimitConfig,
   scheduleMagmaRequest,
 } from "../lib/magma/rate-limit";
+import { magmaApiBaseUrlSchema } from "../lib/magma/client";
+import { profileLocationSchema } from "../lib/profile-location";
 
 const schema = z.object({ name: z.string().min(2) }).strict();
 
@@ -54,6 +56,57 @@ test("JSON parsing rejects invalid and oversized request bodies", async () => {
   );
   assert.ok("response" in oversized);
   if ("response" in oversized) assert.equal(oversized.response.status, 413);
+});
+
+test("profile location accepts district updates without requesting coordinates", () => {
+  assert.deepEqual(
+    profileLocationSchema.parse({ districtCode: " SLEMAN " }),
+    { districtCode: "SLEMAN" },
+  );
+});
+
+test("profile location requires explicit consent for complete coordinates", () => {
+  assert.equal(
+    profileLocationSchema.safeParse({
+      latitude: -7.7,
+      longitude: 110.3,
+    }).success,
+    false,
+  );
+  assert.equal(
+    profileLocationSchema.safeParse({
+      consent: true,
+      latitude: -7.7,
+    }).success,
+    false,
+  );
+  assert.equal(
+    profileLocationSchema.safeParse({
+      consent: true,
+      latitude: -7.7,
+      longitude: 110.3,
+    }).success,
+    true,
+  );
+});
+
+test("MAGMA base URL only accepts the official HTTPS API origin", () => {
+  assert.equal(
+    magmaApiBaseUrlSchema.safeParse("https://vsi.esdm.go.id/data").success,
+    true,
+  );
+  assert.equal(
+    magmaApiBaseUrlSchema.safeParse("http://vsi.esdm.go.id/data").success,
+    false,
+  );
+  assert.equal(
+    magmaApiBaseUrlSchema.safeParse("https://attacker.example/data").success,
+    false,
+  );
+  assert.equal(
+    magmaApiBaseUrlSchema.safeParse("https://vsi.esdm.go.id/other").success,
+    false,
+  );
 });
 
 test("mutating browser requests must match the request host", () => {

@@ -68,7 +68,11 @@ export async function answerDisasterQuestion(question: string) {
   } catch {
     return Response.json({ message: "AI_API_URL tidak valid." }, { status: 503 });
   }
-  if (endpoint.protocol !== "https:" && endpoint.hostname !== "localhost") {
+  const localDevelopmentEndpoint =
+    process.env.NODE_ENV !== "production" &&
+    endpoint.protocol === "http:" &&
+    endpoint.hostname === "localhost";
+  if (endpoint.protocol !== "https:" && !localDevelopmentEndpoint) {
     return Response.json(
       { message: "AI_API_URL harus menggunakan HTTPS." },
       { status: 503 },

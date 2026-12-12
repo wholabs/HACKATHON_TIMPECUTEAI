@@ -9,6 +9,7 @@ import { getCurrentUser, type AuthUser } from "@/lib/auth";
 import { isSameOriginRequest, parseJson } from "@/lib/api-utils";
 import { answerDisasterQuestion } from "@/lib/ai-assistant";
 import { buildVolcanoMonitoringCards } from "@/lib/magma/monitoring";
+import { getMagmaApiBaseUrl } from "@/lib/magma/client";
 import { magmaSyncEndpoints } from "@/lib/magma/sync";
 import {
   volcanoActivityStatusFromRecord,
@@ -17,7 +18,18 @@ import {
 } from "@/lib/magma/volcano";
 import { getPrisma } from "@/lib/prisma";
 import { getFirebaseWebConfig } from "@/lib/notifications";
+import { profileLocationSchema } from "@/lib/profile-location";
 import { reserveMagmaRequest } from "@/lib/magma/rate-limit";
+import {
+  calculateWarehouseStock,
+  MAX_WAREHOUSE_STOCK,
+  validateWarehouseReservation,
+} from "@/lib/warehouse";
+import {
+  MAX_REPORT_ATTACHMENT_COUNT,
+  MAX_REPORT_UPLOAD_BYTES,
+  validateReportImage,
+} from "@/lib/report-upload";
 
 const prisma = () => getPrisma();
 const knownMagmaEndpoints = new Set<string>(
@@ -117,6 +129,8 @@ const reportSchema = z
     type: z.enum(["EMERGENCY", "CONDITION", "AID_REQUEST"]),
     title: z.string().trim().min(3).max(160),
     description: z.string().trim().min(5).max(10_000),
+    urgency: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).default("MEDIUM"),
+    locationDescription: z.string().trim().max(500).optional(),
     latitude: z.number().min(-90).max(90).optional(),
     longitude: z.number().min(-180).max(180).optional(),
     mediaUrls: z
@@ -150,6 +164,136 @@ const reportSchema = z
     return data;
   });
 
+type ParsedReportMultipart =
+  | {
+      data: z.infer<typeof reportSchema>;
+      attachments: Array<{
+        contentType: string;
+        data: Uint8Array<ArrayBuffer>;
+      }>;
+    }
+  | { response: Response };
+
+async function parseReportMultipart(
+  request: Request,
+): Promise<ParsedReportMultipart> {
+  const contentLength = Number(request.headers.get("content-length"));
+  if (!Number.isFinite(contentLength) || contentLength < 1) {
+    return {
+      response: Response.json(
+        { message: "Content-Length diperlukan untuk upload foto laporan." },
+        { status: 411 },
+      ),
+    } as const;
+  }
+  if (contentLength > MAX_REPORT_UPLOAD_BYTES) {
+    return {
+      response: Response.json(
+        { message: "Ukuran seluruh upload laporan maksimal 13 MB." },
+        { status: 413 },
+      ),
+    } as const;
+  }
+
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return {
+      response: Response.json(
+        { message: "Form upload laporan tidak valid." },
+        { status: 400 },
+      ),
+    } as const;
+  }
+
+  const stringValue = (key: string) => {
+    const value = formData.get(key);
+    return typeof value === "string" && value !== "" ? value : undefined;
+  };
+  const latitude = stringValue("latitude");
+  const longitude = stringValue("longitude");
+  const input = {
+    type: stringValue("type"),
+    title: stringValue("title"),
+    description: stringValue("description"),
+    urgency: stringValue("urgency") ?? "MEDIUM",
+    locationDescription: stringValue("locationDescription"),
+    ...(latitude !== undefined ? { latitude: Number(latitude) } : {}),
+    ...(longitude !== undefined ? { longitude: Number(longitude) } : {}),
+    volcanoCode: stringValue("volcanoCode"),
+    locationConsent: stringValue("locationConsent") === "true",
+  };
+  const parsed = reportSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      response: Response.json(
+        {
+          message: "Validasi gagal.",
+          issues: parsed.error.issues.map(({ code, path, message }) => ({
+            code,
+            path,
+            message,
+          })),
+        },
+        { status: 422 },
+      ),
+    } as const;
+  }
+
+  const entries = formData.getAll("attachments");
+  if (
+    entries.length > MAX_REPORT_ATTACHMENT_COUNT ||
+    entries.some((entry) => typeof entry === "string")
+  ) {
+    return {
+      response: Response.json(
+        { message: "Maksimal tiga foto bukti dapat diunggah." },
+        { status: 422 },
+      ),
+    } as const;
+  }
+
+  const attachments: Array<{
+    contentType: string;
+    data: Uint8Array<ArrayBuffer>;
+  }> = [];
+  let totalBytes = 0;
+  for (const entry of entries) {
+    if (typeof entry === "string") {
+      return {
+        response: Response.json(
+          { message: "Field foto laporan harus berupa berkas." },
+          { status: 422 },
+        ),
+      } as const;
+    }
+    const file = entry;
+    totalBytes += file.size;
+    if (totalBytes > MAX_REPORT_UPLOAD_BYTES) {
+      return {
+        response: Response.json(
+          { message: "Ukuran seluruh upload laporan maksimal 13 MB." },
+          { status: 413 },
+        ),
+      } as const;
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const validationError = validateReportImage(file.type, bytes);
+    if (validationError) {
+      return {
+        response: Response.json({ message: validationError }, { status: 422 }),
+      } as const;
+    }
+    attachments.push({
+      contentType: file.type,
+      data: new Uint8Array(bytes),
+    });
+  }
+
+  return { data: parsed.data, attachments } as const;
+}
+
 const alertSchema = z
   .object({
     volcanoCode: z.string().trim().min(1).max(30),
@@ -180,6 +324,23 @@ const aidNeedSchema = z
       (value.latitude === undefined) === (value.longitude === undefined),
     { message: "Latitude dan longitude harus diisi bersama." },
   );
+
+const warehouseItemSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120),
+    unit: z.string().trim().min(1).max(40),
+    quantity: z.number().int().min(0).max(MAX_WAREHOUSE_STOCK).default(0),
+    reorderLevel: z.number().int().min(0).max(MAX_WAREHOUSE_STOCK).default(0),
+    location: z.string().trim().max(160).optional(),
+  })
+  .strict();
+const warehouseMovementSchema = z
+  .object({
+    type: z.enum(["INBOUND", "OUTBOUND"]),
+    quantity: z.number().int().positive().max(MAX_WAREHOUSE_STOCK),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict();
 
 const recoverySchema = z
   .object({
@@ -560,7 +721,7 @@ async function activateAlert(alertId: string, actor: AuthUser) {
   return Response.json({ alertId: alert.id, ...activation });
 }
 
-async function handleGet(request: Request, path: string[]) {
+async function handleGet(request: Request, path: string[]): Promise<Response> {
   const route = path.join("/");
 
   if (route === "magma/location") {
@@ -581,12 +742,11 @@ async function handleGet(request: Request, path: string[]) {
       );
     }
 
-    const baseUrl =
-      process.env.MAGMA_API_BASE_URL ?? "https://vsi.esdm.go.id/data";
     try {
+      const baseUrl = getMagmaApiBaseUrl();
       await reserveMagmaRequest();
       const response = await fetch(
-        `${baseUrl.replace(/\/+$/, "")}/api/public/geohazard/my-location?lat=${encodeURIComponent(latitude)}&lng=${encodeURIComponent(longitude)}`,
+        `${baseUrl}/api/public/geohazard/my-location?lat=${encodeURIComponent(latitude)}&lng=${encodeURIComponent(longitude)}`,
         {
           headers: { Accept: "application/json" },
           cache: "no-store",
@@ -712,9 +872,14 @@ async function handleGet(request: Request, path: string[]) {
     if ("response" in auth) return auth.response;
     const reports = await prisma().citizenReport.findMany({
       where: auth.user.role === "AGENCY" ? undefined : { authorId: auth.user.id },
-      ...(auth.user.role === "AGENCY"
-        ? { include: { aidNeed: { select: { id: true } } } }
-        : {}),
+      include: {
+        attachments: {
+          select: { id: true, contentType: true, createdAt: true },
+        },
+        ...(auth.user.role === "AGENCY"
+          ? { aidNeed: { select: { id: true } } }
+          : {}),
+      },
       orderBy: { createdAt: "desc" },
     });
     return Response.json({ reports });
@@ -755,6 +920,27 @@ async function handleGet(request: Request, path: string[]) {
     });
     return Response.json({ needs });
   }
+  if (route === "warehouse/items") {
+    const auth = await authenticate(request, UserRole.AGENCY);
+    if ("response" in auth) return auth.response;
+    const items = await prisma().warehouseItem.findMany({
+      orderBy: [{ name: "asc" }, { createdAt: "desc" }],
+      take: 500,
+      include: {
+        movements: {
+          orderBy: { createdAt: "desc" },
+          take: 5,
+          select: { id: true, type: true, quantity: true, note: true, createdAt: true },
+        },
+      },
+    });
+    return Response.json({
+      items: items.map((item) => ({
+        ...item,
+        availableQuantity: item.quantity - item.reservedQuantity,
+      })),
+    });
+  }
   if (route === "aid-distributions") {
     const auth = await authenticate(request);
     if ("response" in auth) return auth.response;
@@ -764,6 +950,11 @@ async function handleGet(request: Request, path: string[]) {
           ? undefined
           : { recipientUserId: auth.user.id },
       orderBy: { createdAt: "desc" },
+      include: {
+        warehouseItem: {
+          select: { id: true, name: true, unit: true },
+        },
+      },
     });
     return Response.json({ distributions });
   }
@@ -960,10 +1151,47 @@ async function handleGet(request: Request, path: string[]) {
     const point = points.find((item) => item.id === id);
     return point ? Response.json({ point }) : notFound();
   }
-  if (resource === "reports" && id) {
+  if (
+    resource === "reports" &&
+    id &&
+    action === "attachments" &&
+    path[3]
+  ) {
     const auth = await authenticate(request);
     if ("response" in auth) return auth.response;
-    const report = await prisma().citizenReport.findUnique({ where: { id } });
+    const attachment = await prisma().reportAttachment.findUnique({
+      where: { id: path[3] },
+      include: { report: { select: { authorId: true } } },
+    });
+    if (
+      !attachment ||
+      attachment.reportId !== id ||
+      (auth.user.role !== "AGENCY" &&
+        attachment.report.authorId !== auth.user.id)
+    ) {
+      return notFound();
+    }
+    return new Response(new Uint8Array(attachment.data), {
+      headers: {
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": `inline; filename="${attachment.id}.${attachment.contentType === "image/png" ? "png" : attachment.contentType === "image/webp" ? "webp" : "jpg"}"`,
+        "Content-Length": String(attachment.data.byteLength),
+        "Content-Type": attachment.contentType,
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+  if (resource === "reports" && id && !action) {
+    const auth = await authenticate(request);
+    if ("response" in auth) return auth.response;
+    const report = await prisma().citizenReport.findUnique({
+      where: { id },
+      include: {
+        attachments: {
+          select: { id: true, contentType: true, createdAt: true },
+        },
+      },
+    });
     if (!report || (auth.user.role !== "AGENCY" && report.authorId !== auth.user.id)) {
       return notFound();
     }
@@ -1022,7 +1250,7 @@ async function handleGet(request: Request, path: string[]) {
   return notFound();
 }
 
-async function handlePost(request: Request, path: string[]) {
+async function handlePost(request: Request, path: string[]): Promise<Response> {
   const route = path.join("/");
 
   if (route === "hazard-zones") {
@@ -1190,11 +1418,28 @@ async function handlePost(request: Request, path: string[]) {
   if (route === "reports") {
     const auth = await authenticate(request, UserRole.CITIZEN);
     if ("response" in auth) return auth.response;
-    const parsed = await parseJson(request, reportSchema);
-    if ("response" in parsed) return parsed.response;
+    const isMultipart = request.headers
+      .get("content-type")
+      ?.toLowerCase()
+      .startsWith("multipart/form-data");
+    let reportData: z.infer<typeof reportSchema>;
+    let attachments: Array<{
+      contentType: string;
+      data: Uint8Array<ArrayBuffer>;
+    }> = [];
+    if (isMultipart) {
+      const parsed = await parseReportMultipart(request);
+      if ("response" in parsed) return parsed.response;
+      reportData = parsed.data;
+      attachments = parsed.attachments;
+    } else {
+      const parsed = await parseJson(request, reportSchema);
+      if ("response" in parsed) return parsed.response;
+      reportData = parsed.data;
+    }
     if (
-      parsed.data.volcanoCode &&
-      !(await knownVolcanoCode(parsed.data.volcanoCode))
+      reportData.volcanoCode &&
+      !(await knownVolcanoCode(reportData.volcanoCode))
     ) {
       return Response.json(
         { message: "Kode gunung tidak ditemukan dalam data MAGMA tersinkron." },
@@ -1202,7 +1447,29 @@ async function handlePost(request: Request, path: string[]) {
       );
     }
     const report = await prisma().citizenReport.create({
-      data: { ...parsed.data, authorId: auth.user.id },
+      data: {
+        ...reportData,
+        author: { connect: { id: auth.user.id } },
+        ...(attachments.length > 0
+          ? {
+              attachments: {
+                create: attachments.map((attachment) => ({
+                  ...attachment,
+                  uploadedBy: { connect: { id: auth.user.id } },
+                })),
+              },
+            }
+          : {}),
+      },
+      include: {
+        attachments: {
+          select: { id: true, contentType: true, createdAt: true },
+        },
+      },
+    });
+    await audit(auth.user.id, "CREATE", "CitizenReport", report.id, {
+      attachmentCount: attachments.length,
+      urgency: report.urgency,
     });
     return Response.json({ report }, { status: 201 });
   }
@@ -1318,6 +1585,33 @@ async function handlePost(request: Request, path: string[]) {
     await audit(auth.user.id, "CREATE", "AidNeed", need.id);
     return Response.json({ need }, { status: 201 });
   }
+  if (route === "warehouse/items") {
+    const auth = await authenticate(request, UserRole.AGENCY);
+    if ("response" in auth) return auth.response;
+    const parsed = await parseJson(request, warehouseItemSchema);
+    if ("response" in parsed) return parsed.response;
+    const item = await prisma().$transaction(async (transaction) => {
+      const created = await transaction.warehouseItem.create({
+        data: { ...parsed.data, createdById: auth.user.id },
+      });
+      if (parsed.data.quantity > 0) {
+        await transaction.warehouseStockMovement.create({
+          data: {
+            itemId: created.id,
+            createdById: auth.user.id,
+            type: "INBOUND",
+            quantity: parsed.data.quantity,
+            note: "Stok awal",
+          },
+        });
+      }
+      return created;
+    });
+    await audit(auth.user.id, "CREATE", "WarehouseItem", item.id, {
+      initialQuantity: item.quantity,
+    });
+    return Response.json({ item }, { status: 201 });
+  }
   if (route === "aid-distributions") {
     const auth = await authenticate(request, UserRole.AGENCY);
     if ("response" in auth) return auth.response;
@@ -1327,6 +1621,7 @@ async function handlePost(request: Request, path: string[]) {
         .object({
           needId: z.string().uuid(),
           quantity: z.number().int().positive(),
+          warehouseItemId: z.string().uuid().optional(),
           recipient: z.string().trim().max(160).optional(),
           recipientUserId: z.string().uuid().optional(),
         })
@@ -1361,6 +1656,44 @@ async function handlePost(request: Request, path: string[]) {
       if (need.fulfilled + need.allocated + parsed.data.quantity > need.quantity) {
         return { error: "OVER_ALLOCATED" as const };
       }
+      if (parsed.data.warehouseItemId) {
+        await transaction.$queryRaw`SELECT "id" FROM "WarehouseItem" WHERE "id" = ${parsed.data.warehouseItemId} FOR UPDATE`;
+        const warehouseItem = await transaction.warehouseItem.findUnique({
+          where: { id: parsed.data.warehouseItemId },
+        });
+        if (!warehouseItem) return { error: "WAREHOUSE_ITEM_NOT_FOUND" as const };
+        const reservation = validateWarehouseReservation({
+          stock: warehouseItem.quantity,
+          reserved: warehouseItem.reservedQuantity,
+          requested: parsed.data.quantity,
+          itemUnit: warehouseItem.unit,
+          needUnit: need.unit,
+        });
+        if (!reservation.ok && reservation.reason === "UNIT_MISMATCH") {
+          return { error: "WAREHOUSE_UNIT_MISMATCH" as const };
+        }
+        if (!reservation.ok && reservation.reason === "INSUFFICIENT_STOCK") {
+          return { error: "INSUFFICIENT_WAREHOUSE_STOCK" as const };
+        }
+        if (!reservation.ok) return { error: "INVALID_WAREHOUSE_STOCK" as const };
+        await transaction.warehouseItem.update({
+          where: { id: warehouseItem.id },
+          data: {
+            reservedQuantity: {
+              increment: parsed.data.quantity,
+            },
+          },
+        });
+        await transaction.warehouseStockMovement.create({
+          data: {
+            itemId: warehouseItem.id,
+            createdById: auth.user.id,
+            type: "RESERVED",
+            quantity: parsed.data.quantity,
+            note: "Reservasi penyaluran bantuan",
+          },
+        });
+      }
       const distribution = await transaction.aidDistribution.create({
         data: { ...parsed.data, createdById: auth.user.id },
       });
@@ -1372,6 +1705,19 @@ async function handlePost(request: Request, path: string[]) {
     });
     if ("error" in result) {
       if (result.error === "NOT_FOUND") return notFound();
+      if (result.error === "WAREHOUSE_ITEM_NOT_FOUND") return notFound();
+      if (result.error === "WAREHOUSE_UNIT_MISMATCH") {
+        return Response.json(
+          { message: "Satuan barang gudang tidak sama dengan satuan kebutuhan." },
+          { status: 422 },
+        );
+      }
+      if (result.error === "INSUFFICIENT_WAREHOUSE_STOCK") {
+        return conflict("Stok tersedia tidak cukup untuk mereservasi distribusi.");
+      }
+      if (result.error === "INVALID_WAREHOUSE_STOCK") {
+        return conflict("Jumlah stok gudang saat ini tidak valid.");
+      }
       return conflict(
         result.error === "OVER_ALLOCATED"
           ? "Jumlah distribusi melebihi kebutuhan yang belum dialokasikan."
@@ -1458,24 +1804,20 @@ async function handlePost(request: Request, path: string[]) {
   if (route === "profile/location") {
     const auth = await authenticate(request);
     if ("response" in auth) return auth.response;
-    const parsed = await parseJson(
-      request,
-      z
-        .object({
-          consent: z.literal(true),
-          latitude: z.number().min(-90).max(90),
-          longitude: z.number().min(-180).max(180),
-          districtCode: z.string().trim().max(30).optional(),
-        })
-        .strict(),
-    );
+    const parsed = await parseJson(request, profileLocationSchema);
     if ("response" in parsed) return parsed.response;
     const user = await prisma().user.update({
       where: { id: auth.user.id },
       data: {
-        latitude: parsed.data.latitude,
-        longitude: parsed.data.longitude,
-        districtCode: parsed.data.districtCode,
+        ...(parsed.data.latitude !== undefined
+          ? { latitude: parsed.data.latitude }
+          : {}),
+        ...(parsed.data.longitude !== undefined
+          ? { longitude: parsed.data.longitude }
+          : {}),
+        ...(parsed.data.districtCode !== undefined
+          ? { districtCode: parsed.data.districtCode }
+          : {}),
       },
       select: { id: true, latitude: true, longitude: true, districtCode: true },
     });
@@ -1487,7 +1829,7 @@ async function handlePost(request: Request, path: string[]) {
   return notFound();
 }
 
-async function handlePatch(request: Request, path: string[]) {
+async function handlePatch(request: Request, path: string[]): Promise<Response> {
   const [resource, id, action] = path;
   if (resource === "alerts" && id) {
     const auth = await authenticate(request, UserRole.AGENCY);
@@ -1608,6 +1950,56 @@ async function handlePatch(request: Request, path: string[]) {
     if (need.count !== 1) return conflict("Kebutuhan tidak ditemukan atau sudah memiliki distribusi.");
     await audit(auth.user.id, "UPDATE", "AidNeed", id);
     return Response.json({ id, ...parsed.data });
+  }
+  if (resource === "warehouse" && id === "items" && action) {
+    const auth = await authenticate(request, UserRole.AGENCY);
+    if ("response" in auth) return auth.response;
+    const parsed = await parseJson(request, warehouseMovementSchema);
+    if ("response" in parsed) return parsed.response;
+    const result = await prisma().$transaction(async (transaction) => {
+      await transaction.$queryRaw`SELECT "id" FROM "WarehouseItem" WHERE "id" = ${action} FOR UPDATE`;
+      const current = await transaction.warehouseItem.findUnique({
+        where: { id: action },
+      });
+      if (!current) return { error: "NOT_FOUND" as const };
+      if (
+        parsed.data.type === "OUTBOUND" &&
+        parsed.data.quantity > current.quantity - current.reservedQuantity
+      ) {
+        return { error: "INSUFFICIENT_STOCK" as const };
+      }
+      const calculation = calculateWarehouseStock(current.quantity, parsed.data);
+      if (!calculation.ok) return { error: calculation.reason };
+      const item = await transaction.warehouseItem.update({
+        where: { id: current.id },
+        data: { quantity: calculation.quantity },
+      });
+      await transaction.warehouseStockMovement.create({
+        data: {
+          itemId: current.id,
+          createdById: auth.user.id,
+          type: parsed.data.type,
+          quantity: parsed.data.quantity,
+          note: parsed.data.note,
+        },
+      });
+      return { item };
+    });
+    if ("error" in result) {
+      if (result.error === "NOT_FOUND") return notFound();
+      if (result.error === "INSUFFICIENT_STOCK") {
+        return conflict("Jumlah stok keluar melebihi stok tersedia.");
+      }
+      if (result.error === "STOCK_LIMIT") {
+        return conflict("Jumlah stok tidak boleh melebihi batas maksimum.");
+      }
+      return conflict("Kuantitas stok saat ini tidak valid.");
+    }
+    await audit(auth.user.id, "STOCK_MOVEMENT", "WarehouseItem", action, {
+      type: parsed.data.type,
+      quantity: parsed.data.quantity,
+    });
+    return Response.json({ item: result.item });
   }
   if (resource === "aid-distributions" && id && !action) {
     if (!id) return notFound();
@@ -1734,6 +2126,63 @@ async function updateDistributionStatus(
     if (!(transitions[current.status] ?? []).includes(status)) {
       return { error: "Transisi status distribusi tidak diizinkan." as const };
     }
+    if (
+      current.warehouseItemId &&
+      status === "CANCELLED" &&
+      current.status !== "PREPARING"
+    ) {
+      return {
+        error: "Distribusi terkait stok hanya dapat dibatalkan sebelum dikirim." as const,
+      };
+    }
+
+    if (current.warehouseItemId && status === "DISPATCHED") {
+      await transaction.$queryRaw`SELECT "id" FROM "WarehouseItem" WHERE "id" = ${current.warehouseItemId} FOR UPDATE`;
+      const item = await transaction.warehouseItem.findUnique({
+        where: { id: current.warehouseItemId },
+      });
+      if (!item || item.reservedQuantity < current.quantity || item.quantity < current.quantity) {
+        return { error: "Reservasi stok untuk distribusi tidak valid." as const };
+      }
+      await transaction.warehouseItem.update({
+        where: { id: item.id },
+        data: {
+          quantity: { decrement: current.quantity },
+          reservedQuantity: { decrement: current.quantity },
+        },
+      });
+      await transaction.warehouseStockMovement.create({
+        data: {
+          itemId: item.id,
+          createdById: current.createdById,
+          type: "OUTBOUND",
+          quantity: current.quantity,
+          note: `Dikirim untuk distribusi ${current.id}`,
+        },
+      });
+    }
+    if (current.warehouseItemId && status === "CANCELLED") {
+      await transaction.$queryRaw`SELECT "id" FROM "WarehouseItem" WHERE "id" = ${current.warehouseItemId} FOR UPDATE`;
+      const item = await transaction.warehouseItem.findUnique({
+        where: { id: current.warehouseItemId },
+      });
+      if (!item || item.reservedQuantity < current.quantity) {
+        return { error: "Reservasi stok untuk distribusi tidak valid." as const };
+      }
+      await transaction.warehouseItem.update({
+        where: { id: item.id },
+        data: { reservedQuantity: { decrement: current.quantity } },
+      });
+      await transaction.warehouseStockMovement.create({
+        data: {
+          itemId: item.id,
+          createdById: current.createdById,
+          type: "RELEASED",
+          quantity: current.quantity,
+          note: `Reservasi distribusi ${current.id} dibatalkan`,
+        },
+      });
+    }
 
     const changes: Prisma.AidNeedUpdateInput = {};
     if (status === "RECEIVED") {
@@ -1773,7 +2222,7 @@ async function updateDistributionStatus(
   });
 }
 
-async function handleDelete(request: Request, path: string[]) {
+async function handleDelete(request: Request, path: string[]): Promise<Response> {
   if (path[0] === "push-subscriptions") {
     const auth = await authenticate(request);
     if ("response" in auth) return auth.response;

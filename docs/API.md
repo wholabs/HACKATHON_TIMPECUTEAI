@@ -23,15 +23,16 @@ Route non-GET memeriksa Origin untuk menolak cross-origin browser request.
 
 | Modul | Endpoint aktual | Method | Status |
 |---|---|---|---|
-| Autentikasi dan profil | `/auth/login`, `/auth/register`, `/auth/me`, `/auth/logout`, `/profile/location` | POST/GET | Terverifikasi |
+| Autentikasi dan profil | `/auth/login`, `/auth/register`, `/auth/me`, `/auth/logout` | POST/GET | Dipakai oleh UI; ringkasan profil hanya-baca |
+| Pembaruan wilayah profil | `/profile/location` | POST | Dipakai pemilih wilayah; koordinat memerlukan consent |
 | Dashboard warga | `/citizen/summary`, `/notifications`, `/dashboard` | GET | Terverifikasi |
 | Data gunung API dan dashboard | `/magma/resources`, `/volcanoes`, `/volcanoes/monitoring`, `/dashboard` | GET | Terverifikasi |
-| Lookup geohazard lokasi publik MAGMA | `/magma/location?lat=-7.54&lng=110.45` | GET | Terverifikasi melalui endpoint publik resmi |
+| Lookup geohazard lokasi publik MAGMA | `/magma/location?lat=...&lng=...` | GET | Backend tersedia; belum dipanggil oleh layar peta saat ini |
 | Peringatan dini | `/alerts`, `/alerts/:id` | GET/POST/PATCH | Terverifikasi |
-| Peta dan zona bahaya | `/hazard-zones`, `/evacuation-points`, `/aid-needs` | GET/POST/PATCH | Terverifikasi |
+| Peta dan zona bahaya | `/hazard-zones`, `/evacuation-points`, `/aid-needs`, `/volcanoes` | GET/POST/PATCH | Terverifikasi; peta Leaflet memakai koordinat gunung hasil sinkron MAGMA |
 | Evakuasi dan keselamatan | `/evacuation-points/:id/check-in`, `/evacuation-points/:id/check-out`, `/safety-confirmations` | POST/GET | Terverifikasi |
-| Laporan masyarakat | `/reports`, `/reports/:id`, `/reports/:id/aid-need` | GET/POST/PATCH | Terverifikasi |
-| Bantuan kemanusiaan | `/aid-needs`, `/aid-distributions`, `/aid-distributions/:id/receipt`, `/agency/aid-coverage` | GET/POST/PATCH | Terverifikasi |
+| Laporan masyarakat | `/reports`, `/reports/:id`, `/reports/:id/attachments/:attachmentId`, `/reports/:id/aid-need` | GET/POST/PATCH | Terverifikasi; foto tersimpan di database |
+| Bantuan kemanusiaan | `/aid-needs`, `/aid-distributions`, `/aid-distributions/:id/receipt`, `/agency/aid-coverage`, `/warehouse/items` | GET/POST/PATCH | Terverifikasi; stok gudang dan reservasi distribusi |
 | Pemulihan | `/recovery-projects`, `/recovery-projects/:id` | GET/POST/PATCH | Terverifikasi |
 | Edukasi | `/education`, `/education/:id` | GET/POST/PATCH | Terverifikasi |
 | Notifikasi | `/notifications`, `/notifications/:id`, `/push-subscriptions` | GET/POST/PATCH/DELETE | Terverifikasi |
@@ -45,11 +46,13 @@ Route non-GET memeriksa Origin untuk menolak cross-origin browser request.
 | POST | `/auth/login` | publik | Login, 10 kegagalan per email/15 menit |
 | POST | `/auth/logout` | sesi | Cabut sesi saat ini |
 | GET | `/auth/me` | sesi | Profil ringkas dan role |
-| POST | `/profile/location` | sesi | Simpan lokasi dengan `consent: true` |
+| POST | `/profile/location` | sesi | Simpan `districtCode`, atau simpan koordinat dengan `consent: true` |
 
-Registrasi instansi memakai `role: "AGENCY"` dan kode `agencyInviteCode`;
-instansi tidak dapat dipilih tanpa `AGENCY_INVITE_CODE` server. Password minimum
-12 karakter. Role hanya `CITIZEN` atau `AGENCY`.
+Registrasi publik hanya menerima role `CITIZEN`; permintaan role `AGENCY`
+ditolak. Akun instansi demo dibuat oleh administrator melalui `npm run db:seed`
+dengan kredensial dari environment. Seeder hanya berjalan di luar production
+dan tidak mengubah akun yang sudah ada. Password minimum registrasi adalah
+12 karakter.
 
 ## MAGMA dan monitoring
 
@@ -102,14 +105,19 @@ radius buatan; penerima dihitung dengan cakupan geometri PostGIS.
 | POST | `/evacuation-points/:id/check-out` | warga/instansi | Akhiri check-in aktif |
 | POST | `/safety-confirmations` | warga | Kirim `SAFE` atau `NEEDS_ASSISTANCE`; koordinat mensyaratkan `locationConsent: true` |
 | GET | `/safety-confirmations` | instansi | Riwayat konfirmasi terbaru |
-| POST | `/reports` | warga | Kirim laporan darurat/kondisi/kebutuhan bantuan; koordinat mensyaratkan `locationConsent: true` |
+| POST | `/reports` | warga | Kirim laporan darurat/kondisi/kebutuhan bantuan; JSON atau multipart dengan foto JPEG/PNG/WebP; koordinat mensyaratkan `locationConsent: true` |
 | GET | `/reports` | warga/instansi | Warga melihat miliknya; instansi semua laporan |
 | GET | `/reports/:id` | pemilik/instansi | Detail laporan |
+| GET | `/reports/:id/attachments/:attachmentId` | pemilik/instansi | Foto bukti laporan; hanya konten gambar tervalidasi, respons pribadi `no-store` |
 | PATCH | `/reports/:id` | instansi | Verifikasi/perbarui status dan catatan penyelesaian |
 | POST | `/reports/:id/aid-need` | instansi | Ubah laporan kebutuhan bantuan terverifikasi menjadi kebutuhan terpantau |
 
-Dokumentasi media harus berupa URL HTTPS. Pengelolaan upload file belum
-disediakan; jangan menganggap URL yang dikirim telah dipindai atau dimiliki.
+Upload multipart menerima maksimum tiga foto; setiap foto maksimum 4 MB dan
+total request maksimum 13 MB. Server memvalidasi MIME serta signature JPEG,
+PNG, atau WebP, lalu menyimpan byte file di PostgreSQL bersama laporan. SVG dan
+jenis lain ditolak. Foto tidak dipublikasikan sebagai URL terbuka; endpoint
+lampiran memerlukan sesi pemilik laporan atau role instansi. Tidak ada pemindaian
+antivirus, jadi foto tetap harus diperiksa oleh petugas sebelum dipercaya.
 
 ## Bantuan, pemulihan dan edukasi
 
@@ -123,12 +131,32 @@ disediakan; jangan menganggap URL yang dikirim telah dipindai atau dimiliki.
 | PATCH | `/aid-distributions/:id` | instansi | Transisi persiapan, dikirim, diterima, dibatalkan |
 | GET | `/aid-distributions/:id/receipt` | penerima/instansi | Lihat status penerimaan |
 | PATCH | `/aid-distributions/:id/receipt` | penerima/instansi | Konfirmasi distribusi yang telah dikirim |
+| GET | `/warehouse/items` | instansi | Inventaris gudang, stok tersedia/terpesan, dan lima pergerakan terbaru |
+| POST | `/warehouse/items` | instansi | Buat barang dengan stok awal dan ambang restok |
+| PATCH | `/warehouse/items/:id` | instansi | Catat pergerakan stok `INBOUND` atau `OUTBOUND`; tidak dapat mengurangi stok yang dipesan |
 | GET | `/recovery-projects` | publik | Program pemulihan |
 | POST | `/recovery-projects` | instansi | Buat program |
 | PATCH | `/recovery-projects/:id` | instansi | Perbarui status, progres dan jadwal |
 | GET | `/education` | publik | Materi yang telah dipublikasikan |
 | POST | `/education` | instansi | Buat materi |
 | PATCH | `/education/:id` | instansi | Perbarui atau publikasikan materi |
+
+Alokasi distribusi dapat menyertakan `warehouseItemId`. Barang harus memiliki
+satuan yang sama dengan kebutuhan dan stok tersedia yang cukup; jumlahnya
+direservasi secara atomik. Pembatalan melepas reservasi sebelum pengiriman.
+Saat status distribusi menjadi `DISPATCHED`, stok fisik dikurangi dan pergerakan
+`OUTBOUND` dicatat. Barang gudang dan distribusi tidak wajib dihubungkan agar
+alur distribusi lama tetap berjalan.
+
+## Peta warga
+
+Peta menggunakan Leaflet (BSD-2-Clause) dengan tile OpenStreetMap dan atribusi
+yang terlihat. Lapisan gunung berasal dari `/volcanoes` (koordinat sinkron
+MAGMA), zona hanya dari GeoJSON yang aktif/terverifikasi, serta titik evakuasi
+dan logistik dari database. Tombol “Lokasi saya” meminta izin browser secara
+eksplisit; koordinat hanya disimpan di state halaman dan tidak dikirim ke server.
+Produksi dengan trafik tinggi perlu memakai penyedia tile yang sesuai kebijakan
+operasional; atur `NEXT_PUBLIC_MAP_TILE_URL` dan tetap tampilkan atribusi tile.
 
 ## AI assistant
 

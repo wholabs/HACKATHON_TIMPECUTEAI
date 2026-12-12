@@ -98,8 +98,22 @@ test("MAGMA volcano status codes map to their official activity levels", () => {
   );
 });
 
-test("MAGMA monitoring cards use cached reports in the Figma display order", () => {
+test("MAGMA monitoring cards include API volcanoes ordered by activity level", () => {
   const currentPayload = [
+    {
+      gunung_api: {
+        code: "AGU",
+        nama: "Agung",
+        status: 4,
+        deskripsi:
+          "Terletak di Kab/Kota Karangasem, Bali dengan posisi geografis.",
+        elevation: 3142,
+      },
+      laporan_terakhir: {
+        tanggal: "2026-12-11",
+        visual: { deskripsi: "Asap kawah teramati." },
+      },
+    },
     {
       gunung_api: {
         code: "SMR",
@@ -178,13 +192,15 @@ test("MAGMA monitoring cards use cached reports in the Figma display order", () 
 
   assert.deepEqual(
     cards.map(({ name }) => name),
-    ["Merapi", "Semeru", "Lewotobi Laki-laki"],
+    ["Agung", "Merapi", "Semeru", "Lewotobi Laki-laki"],
   );
-  assert.equal(cards[0].location, "DI Yogyakarta & Jawa Tengah");
-  assert.equal(cards[0].activityStatus, "Level III (Siaga)");
-  assert.equal(cards[0].statusHistory, "Waspada → Siaga");
-  assert.equal(cards[1].observation, "Kolom abu teramati 600 m.");
-  assert.equal(cards[1].reportTime, "19:30");
-  assert.equal(cards[2].activityStatus, "Level II (Waspada)");
-  assert.equal(cards[2].reportDate, "2026-12-10");
+  assert.equal(cards[0].code, "AGU");
+  assert.equal(cards[0].activityStatus, "Level IV (Awas)");
+  assert.equal(cards[1].location, "Boyolali, DI Yogyakarta & Jawa Tengah");
+  assert.equal(cards[1].activityStatus, "Level III (Siaga)");
+  assert.equal(cards[1].statusHistory, "Waspada → Siaga");
+  assert.equal(cards[2].observation, "Kolom abu teramati 600 m.");
+  assert.equal(cards[2].reportTime, "19:30");
+  assert.equal(cards[3].activityStatus, "Level II (Waspada)");
+  assert.equal(cards[3].reportDate, "2026-12-10");
 });

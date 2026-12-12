@@ -4,7 +4,6 @@ import { isSameOriginRequest, parseJson } from "@/lib/api-utils";
 import {
   createSession,
   hashPassword,
-  matchesSecret,
   sessionCookie,
 } from "@/lib/auth";
 import { getPrisma } from "@/lib/prisma";
@@ -14,8 +13,7 @@ const registerSchema = z
     name: z.string().trim().min(2).max(100),
     email: z.string().trim().email().max(254),
     password: z.string().min(12).max(72),
-    role: z.enum(["CITIZEN", "AGENCY"]).default("CITIZEN"),
-    agencyInviteCode: z.string().optional(),
+    role: z.literal("CITIZEN").default("CITIZEN"),
     phone: z.string().trim().max(30).optional(),
     latitude: z.number().min(-90).max(90).optional(),
     longitude: z.number().min(-180).max(180).optional(),
@@ -52,22 +50,6 @@ export async function POST(request: Request) {
   if ("response" in parsed) return parsed.response;
 
   const input = parsed.data;
-  if (input.role === "AGENCY") {
-    const inviteCode = process.env.AGENCY_INVITE_CODE;
-    if (!inviteCode) {
-      return Response.json(
-        { message: "Pendaftaran instansi belum dibuka." },
-        { status: 503 },
-      );
-    }
-    if (
-      !input.agencyInviteCode ||
-      !matchesSecret(input.agencyInviteCode, inviteCode)
-    ) {
-      return Response.json({ message: "Kode undangan tidak valid." }, { status: 403 });
-    }
-  }
-
   const normalizedEmail = input.email.toLowerCase();
   try {
     const user = await getPrisma().user.create({

@@ -27,9 +27,7 @@ const authFieldLabels: Record<string, string> = {
   name: "Nama lengkap",
   email: "Email",
   password: "Kata sandi",
-  role: "Jenis akun",
   districtCode: "Wilayah/kode kecamatan",
-  agencyInviteCode: "Kode undangan instansi",
   latitude: "Latitude",
   longitude: "Longitude",
   locationConsent: "Persetujuan lokasi",
@@ -46,7 +44,6 @@ export function AuthScreen({
 }) {
   const [showPassword, setShowPassword] = useState(false);
   const [mode, setMode] = useState<AuthMode>(initialMode);
-  const [registerRole, setRegisterRole] = useState<"CITIZEN" | "AGENCY">("CITIZEN");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -56,7 +53,6 @@ export function AuthScreen({
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
     const name = String(form.get("name") ?? "").trim();
-    const agencyInviteCode = String(form.get("agencyInviteCode") ?? "").trim();
     const districtCode = String(form.get("districtCode") ?? "").trim();
 
     setSubmitting(true);
@@ -70,9 +66,8 @@ export function AuthScreen({
               name,
               email,
               password,
-              role: registerRole,
+              role: "CITIZEN",
               districtCode: districtCode || undefined,
-              ...(registerRole === "AGENCY" ? { agencyInviteCode } : {}),
             };
       const response = await fetch(
         mode === "login"
@@ -251,35 +246,6 @@ export function AuthScreen({
                     type="text"
                   />
                 </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(["CITIZEN", "AGENCY"] as const).map((role) => (
-                    <button
-                      className={`h-[42px] rounded-[10px] border text-[12px] font-semibold ${
-                        registerRole === role
-                          ? "border-[#F5B800] bg-[#FFF9E8] text-[#172033]"
-                          : "border-[#E5E7EB] bg-white text-[#627188]"
-                      }`}
-                      key={role}
-                      onClick={() => setRegisterRole(role)}
-                      type="button"
-                    >
-                      {role === "CITIZEN" ? "Warga" : "Instansi"}
-                    </button>
-                  ))}
-                </div>
-                {registerRole === "AGENCY" && (
-                  <label className="block">
-                    <span className="mb-1.5 block text-[12px] font-semibold tracking-[0.1px] text-[#172033]">
-                      Kode Undangan Instansi
-                    </span>
-                    <input
-                      className="h-[46px] w-full rounded-[12px] border border-[#E5E7EB] bg-white px-4 text-[14px] text-[#1F2937] outline-none focus:border-[#F5B800]"
-                      name="agencyInviteCode"
-                      required
-                      type="password"
-                    />
-                  </label>
-                )}
               </>
             )}
 
@@ -363,9 +329,7 @@ export function AuthScreen({
                 ? "Memproses..."
                 : mode === "login"
                   ? "Masuk ke KENTONG"
-                  : registerRole === "AGENCY"
-                    ? "Daftar Akun Instansi"
-                    : "Daftar Akun Warga"}
+                  : "Daftar Akun Warga"}
             </button>
           </form>
         </section>
@@ -375,18 +339,10 @@ export function AuthScreen({
         <p className="text-[12px] text-[#627188]">
           Petugas BPBD, PVMBG, atau relawan resmi?
         </p>
-        <button
-          className="flex h-8 items-center gap-1.5 rounded-full bg-[#172033] px-4 text-[12px] font-semibold text-white"
-          onClick={() => {
-            setMode("register");
-            setRegisterRole("AGENCY");
-            setError(undefined);
-          }}
-          type="button"
-        >
-          <Icon name="shield" size={16} />
-          Masuk Portal Instansi
-        </button>
+        <p className="text-[12px] leading-5 text-[#627188]">
+          Akun instansi dibuat administrator. Gunakan akun yang diberikan untuk
+          masuk melalui formulir ini.
+        </p>
       </footer>
     </MobileShell>
   );

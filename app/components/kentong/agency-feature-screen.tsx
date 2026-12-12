@@ -1,11 +1,15 @@
 "use client";
 
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AgencyBottomNav, type AgencyNavKey } from "./agency-bottom-nav";
 import { Icon, type IconName } from "./icons";
 import { MobileShell } from "./mobile-shell";
 import { KentongMark } from "./brand";
+import { MAX_WAREHOUSE_STOCK } from "@/lib/warehouse";
+
+const DisasterMap = dynamic(() => import("./disaster-map"), { ssr: false });
 
 export type AgencyFeatureKey =
   | "command"
@@ -97,11 +101,35 @@ type AidNeed = {
 type AidDistribution = {
   id: string;
   needId: string;
+  warehouseItemId?: string | null;
+  warehouseItem?: {
+    id: string;
+    name: string;
+    unit: string;
+  } | null;
   quantity: number;
   status: "PREPARING" | "DISPATCHED" | "DELIVERED" | "RECEIVED" | "CANCELLED";
   recipient?: string | null;
   dispatchedAt?: string | null;
   receivedAt?: string | null;
+};
+
+type WarehouseItem = {
+  id: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  reservedQuantity: number;
+  availableQuantity: number;
+  reorderLevel: number;
+  location?: string | null;
+  movements: Array<{
+    id: string;
+    type: "INBOUND" | "OUTBOUND" | "RESERVED" | "RELEASED";
+    quantity: number;
+    note?: string | null;
+    createdAt: string;
+  }>;
 };
 
 type RecoveryProject = {
@@ -203,9 +231,16 @@ type CitizenReport = {
   id: string;
   title: string;
   description: string;
+  urgency: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  locationDescription?: string | null;
   status: string;
   type: string;
   createdAt: string;
+  attachments?: Array<{
+    id: string;
+    contentType: string;
+    createdAt: string;
+  }>;
   aidNeed?: { id: string } | null;
 };
 
@@ -528,69 +563,6 @@ function getZoneGeometryPaths(
   }).filter((polygon) => polygon.path.length > 0);
 }
 
-function getAidNeedMapPoints(
-  needs: AidNeed[],
-): Array<{
-  id: string;
-  item: string;
-  status: AidNeed["status"];
-  x: number;
-  y: number;
-}> {
-  const locatedNeeds = needs.flatMap((need) => {
-    const latitude = need.latitude;
-    const longitude = need.longitude;
-    if (
-      typeof latitude !== "number" ||
-      typeof longitude !== "number" ||
-      !Number.isFinite(latitude) ||
-      !Number.isFinite(longitude) ||
-      latitude < -90 ||
-      latitude > 90 ||
-      longitude < -180 ||
-      longitude > 180
-    ) {
-      return [];
-    }
-    return [{ ...need, latitude, longitude }];
-  });
-  if (!locatedNeeds.length) return [];
-
-  const bounds = locatedNeeds.reduce(
-    (result, need) => ({
-      minLongitude: Math.min(result.minLongitude, need.longitude),
-      maxLongitude: Math.max(result.maxLongitude, need.longitude),
-      minLatitude: Math.min(result.minLatitude, need.latitude),
-      maxLatitude: Math.max(result.maxLatitude, need.latitude),
-    }),
-    {
-      minLongitude: Number.POSITIVE_INFINITY,
-      maxLongitude: Number.NEGATIVE_INFINITY,
-      minLatitude: Number.POSITIVE_INFINITY,
-      maxLatitude: Number.NEGATIVE_INFINITY,
-    },
-  );
-  const { minLongitude, maxLongitude, minLatitude, maxLatitude } = bounds;
-  const longitudeRange = maxLongitude - minLongitude;
-  const latitudeRange = maxLatitude - minLatitude;
-
-  return locatedNeeds.map((need) => ({
-    id: need.id,
-    item: need.item,
-    status: need.status,
-    x:
-      20 +
-      (longitudeRange === 0
-        ? 0.5
-        : ((need.longitude - minLongitude) / longitudeRange) * 318),
-    y:
-      18 +
-      (latitudeRange === 0
-        ? 0.5
-        : (1 - (need.latitude - minLatitude) / latitudeRange) * 204),
-  }));
-}
-
 function agencyNavKey(feature: AgencyFeatureKey): AgencyNavKey {
   if (feature === "peringatan" || feature === "zona" || feature === "evakuasi") {
     return "peringatan";
@@ -754,7 +726,7 @@ function CommandCenterScreen({
         <div className="flex items-center justify-between">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F5B800]">
-              BPBD DIY • PVMBG TERPADU
+              KENTONG • DATA MAGMA
             </p>
             <h2 className="mt-1 text-[24px] font-bold">Command Center</h2>
             <p className="mt-1 text-[12px] text-white/70">
@@ -2645,9 +2617,30 @@ function CitizenMonitoringScreen({
                     <p className="mt-1 text-[12px] leading-5 text-[#627188]">
                       {report.description}
                     </p>
+                    {report.locationDescription && (
+                      <p className="mt-1 text-[11px] text-[#627188]">
+                        Lokasi laporan: {report.locationDescription}
+                      </p>
+                    )}
                     <p className="mt-2 text-[11px] text-[#627188]">
-                      {report.status} • {formatRelativeTime(report.createdAt)}
+                      {report.status} • Urgensi {report.urgency} •{" "}
+                      {formatRelativeTime(report.createdAt)}
                     </p>
+                    {report.attachments?.length ? (
+                      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {report.attachments.map((attachment) => (
+                          <Image
+                            alt="Foto bukti laporan warga"
+                            className="h-32 w-full rounded-[12px] object-cover"
+                            height={256}
+                            key={attachment.id}
+                            src={`/api/v1/reports/${encodeURIComponent(report.id)}/attachments/${encodeURIComponent(attachment.id)}`}
+                            unoptimized
+                            width={384}
+                          />
+                        ))}
+                      </div>
+                    ) : null}
                     {report.aidNeed && (
                       <p className="mt-2 text-[11px] font-semibold text-[#166534]">
                         Terhubung ke kebutuhan bantuan
@@ -2800,9 +2793,12 @@ function AidManagementScreen({
   const distributions = useApiData<{ distributions: AidDistribution[] }>(
     "/api/v1/aid-distributions",
   );
+  const inventory = useApiData<{ items: WarehouseItem[] }>(
+    "/api/v1/warehouse/items",
+  );
   const [item, setItem] = useState("");
   const [quantity, setQuantity] = useState("");
-  const [unit, setUnit] = useState("paket");
+  const [unit, setUnit] = useState("");
   const [priority, setPriority] = useState<AidNeed["priority"]>("HIGH");
   const [description, setDescription] = useState("");
   const [district, setDistrict] = useState("");
@@ -2828,6 +2824,108 @@ function AidManagementScreen({
     useState<string>();
   const [updatingDistributionId, setUpdatingDistributionId] =
     useState<string>();
+  const [warehouseName, setWarehouseName] = useState("");
+  const [warehouseUnit, setWarehouseUnit] = useState("");
+  const [warehouseQuantity, setWarehouseQuantity] = useState("0");
+  const [warehouseReorderLevel, setWarehouseReorderLevel] = useState("0");
+  const [warehouseLocation, setWarehouseLocation] = useState("");
+  const [warehouseSaving, setWarehouseSaving] = useState(false);
+  const [warehouseMessage, setWarehouseMessage] = useState<string>();
+  const [warehouseMessageIsError, setWarehouseMessageIsError] = useState(false);
+  const [stockQuantities, setStockQuantities] = useState<Record<string, string>>({});
+  const [stockUpdatingId, setStockUpdatingId] = useState<string>();
+  const [distributionWarehouseItemId, setDistributionWarehouseItemId] =
+    useState("");
+
+  async function createWarehouseItem(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const quantity = Number(warehouseQuantity);
+    const reorderLevel = Number(warehouseReorderLevel);
+    if (
+      !Number.isInteger(quantity) ||
+      quantity < 0 ||
+      !Number.isInteger(reorderLevel) ||
+      reorderLevel < 0
+    ) {
+      setWarehouseMessageIsError(true);
+      setWarehouseMessage("Jumlah stok dan ambang minimum harus bilangan bulat nonnegatif.");
+      return;
+    }
+
+    setWarehouseSaving(true);
+    setWarehouseMessage(undefined);
+    setWarehouseMessageIsError(false);
+    try {
+      await fetchJson("/api/v1/warehouse/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: warehouseName.trim(),
+          unit: warehouseUnit.trim(),
+          quantity,
+          reorderLevel,
+          ...(warehouseLocation.trim()
+            ? { location: warehouseLocation.trim() }
+            : {}),
+        }),
+      });
+      setWarehouseName("");
+      setWarehouseUnit("");
+      setWarehouseQuantity("0");
+      setWarehouseReorderLevel("0");
+      setWarehouseLocation("");
+      setWarehouseMessage("Barang gudang berhasil disimpan.");
+      inventory.reload();
+    } catch (requestError) {
+      setWarehouseMessageIsError(true);
+      setWarehouseMessage(
+        requestError instanceof Error
+          ? requestError.message
+          : "Barang gudang gagal disimpan.",
+      );
+    } finally {
+      setWarehouseSaving(false);
+    }
+  }
+
+  async function recordWarehouseMovement(
+    item: WarehouseItem,
+    type: "INBOUND" | "OUTBOUND",
+  ) {
+    const quantity = Number(stockQuantities[item.id] ?? "1");
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      setWarehouseMessageIsError(true);
+      setWarehouseMessage("Perubahan stok harus berupa bilangan bulat positif.");
+      return;
+    }
+
+    setStockUpdatingId(item.id);
+    setWarehouseMessage(undefined);
+    setWarehouseMessageIsError(false);
+    try {
+      await fetchJson(`/api/v1/warehouse/items/${encodeURIComponent(item.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type, quantity }),
+      });
+      setStockQuantities((current) => ({ ...current, [item.id]: "1" }));
+      setWarehouseMessage(
+        type === "INBOUND"
+          ? `Stok ${item.name} berhasil ditambahkan.`
+          : `Stok ${item.name} berhasil dikeluarkan.`,
+      );
+      inventory.reload();
+    } catch (requestError) {
+      setWarehouseMessageIsError(true);
+      setWarehouseMessage(
+        requestError instanceof Error
+          ? requestError.message
+          : "Perubahan stok gagal disimpan.",
+      );
+    } finally {
+      setStockUpdatingId(undefined);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -2921,6 +3019,32 @@ function AidManagementScreen({
       );
       return;
     }
+    const warehouseItem = distributionWarehouseItemId
+      ? inventory.data?.items.find(
+          (item) => item.id === distributionWarehouseItemId,
+        )
+      : undefined;
+    if (distributionWarehouseItemId && !warehouseItem) {
+      setDistributionMessage("Barang gudang yang dipilih tidak lagi tersedia.");
+      return;
+    }
+    if (warehouseItem) {
+      if (
+        warehouseItem.unit.trim().toLocaleLowerCase("id-ID") !==
+        need.unit.trim().toLocaleLowerCase("id-ID")
+      ) {
+        setDistributionMessage(
+          "Satuan barang gudang harus sama dengan satuan kebutuhan.",
+        );
+        return;
+      }
+      if (requestedQuantity > warehouseItem.availableQuantity) {
+        setDistributionMessage(
+          `Stok tersedia hanya ${formatCount(warehouseItem.availableQuantity)} ${warehouseItem.unit}.`,
+        );
+        return;
+      }
+    }
 
     setDistributionSubmitting(true);
     setDistributionMessage(undefined);
@@ -2931,6 +3055,9 @@ function AidManagementScreen({
         body: JSON.stringify({
           needId: need.id,
           quantity: Number(distributionQuantity),
+          ...(warehouseItem
+            ? { warehouseItemId: warehouseItem.id }
+            : {}),
           ...(distributionRecipient.trim()
             ? { recipient: distributionRecipient.trim() }
             : {}),
@@ -2938,9 +3065,11 @@ function AidManagementScreen({
       });
       setDistributionMessage("Penyaluran berhasil diproses.");
       setSelectedDistributionNeed(undefined);
+      setDistributionWarehouseItemId("");
       setDistributionRecipient("");
       needs.reload();
       distributions.reload();
+      inventory.reload();
     } catch (requestError) {
       setDistributionMessage(
         requestError instanceof Error
@@ -3042,6 +3171,7 @@ function AidManagementScreen({
       setDistributionStatusMessage("Status penyaluran berhasil diperbarui.");
       needs.reload();
       distributions.reload();
+      inventory.reload();
     } catch (requestError) {
       setDistributionStatusMessage(
         requestError instanceof Error
@@ -3075,6 +3205,7 @@ function AidManagementScreen({
       setDistributionStatusMessage("Distribusi berhasil dibatalkan.");
       needs.reload();
       distributions.reload();
+      inventory.reload();
     } catch (requestError) {
       setDistributionStatusMessage(
         requestError instanceof Error
@@ -3105,18 +3236,222 @@ function AidManagementScreen({
       active="logistik"
       onNavigate={onNavigate}
     >
-      {needs.loading || distributions.loading ? (
+      {needs.loading || distributions.loading || inventory.loading ? (
         <LoadingState />
       ) : (
         <div className="space-y-4">
-          {(needs.error || distributions.error) && (
-            <ErrorState message={needs.error ?? distributions.error ?? "Data gagal dimuat."} />
+          {(needs.error || distributions.error || inventory.error) && (
+            <ErrorState
+              message={
+                needs.error ??
+                distributions.error ??
+                inventory.error ??
+                "Data gagal dimuat."
+              }
+            />
           )}
-          <p className="rounded-[16px] border border-[#E5E7EB] bg-white px-4 py-3 text-[12px] leading-5 text-[#627188]">
-            Inventaris stok gudang belum tersedia di API backend. Data yang
-            ditampilkan di halaman ini berasal dari kebutuhan dan distribusi
-            bantuan.
-          </p>
+          {warehouseMessage && (
+            <p
+              className={`rounded-[12px] px-3 py-2 text-[12px] ${
+                warehouseMessageIsError
+                  ? "bg-[#FEE2E2] text-[#DC2626]"
+                  : "bg-[#DCFCE7] text-[#166534]"
+              }`}
+              role={warehouseMessageIsError ? "alert" : "status"}
+            >
+              {warehouseMessage}
+            </p>
+          )}
+
+          <section className="rounded-[20px] border border-[#E5E7EB] bg-white p-4">
+            <h2 className="text-[15px] font-semibold text-[#172033]">
+              Inventaris Gudang
+            </h2>
+            <p className="mt-1 text-[11px] leading-5 text-[#627188]">
+              Catat stok, batas minimum, dan lokasi penyimpanan. Reservasi
+              distribusi akan mengurangi jumlah stok tersedia.
+            </p>
+            <form
+              className="mt-3 grid gap-2 sm:grid-cols-2"
+              onSubmit={createWarehouseItem}
+            >
+              <input
+                aria-label="Nama barang gudang"
+                className="h-10 rounded-[12px] border border-[#E5E7EB] px-3 text-[12px]"
+                maxLength={120}
+                onChange={(event) => setWarehouseName(event.target.value)}
+                placeholder="Nama barang"
+                required
+                value={warehouseName}
+              />
+              <input
+                aria-label="Satuan barang gudang"
+                className="h-10 rounded-[12px] border border-[#E5E7EB] px-3 text-[12px]"
+                maxLength={40}
+                onChange={(event) => setWarehouseUnit(event.target.value)}
+                placeholder="Satuan (contoh: paket)"
+                required
+                value={warehouseUnit}
+              />
+              <label className="text-[11px] font-medium text-[#627188]">
+                Stok awal
+                <input
+                  className="mt-1 h-10 w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[12px]"
+                  max={MAX_WAREHOUSE_STOCK}
+                  min={0}
+                  onChange={(event) => setWarehouseQuantity(event.target.value)}
+                  required
+                  type="number"
+                  value={warehouseQuantity}
+                />
+              </label>
+              <label className="text-[11px] font-medium text-[#627188]">
+                Peringatan stok minimum
+                <input
+                  className="mt-1 h-10 w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[12px]"
+                  max={MAX_WAREHOUSE_STOCK}
+                  min={0}
+                  onChange={(event) =>
+                    setWarehouseReorderLevel(event.target.value)
+                  }
+                  required
+                  type="number"
+                  value={warehouseReorderLevel}
+                />
+              </label>
+              <input
+                aria-label="Lokasi penyimpanan"
+                className="h-10 rounded-[12px] border border-[#E5E7EB] px-3 text-[12px] sm:col-span-2"
+                maxLength={160}
+                onChange={(event) => setWarehouseLocation(event.target.value)}
+                placeholder="Lokasi gudang (opsional)"
+                value={warehouseLocation}
+              />
+              <button
+                className="h-10 rounded-[12px] bg-[#172033] px-4 text-[12px] font-semibold text-white disabled:opacity-60 sm:col-span-2"
+                disabled={warehouseSaving}
+                type="submit"
+              >
+                {warehouseSaving ? "Menyimpan..." : "Tambah barang gudang"}
+              </button>
+            </form>
+
+            <div className="mt-4 space-y-2">
+              {inventory.data?.items.length ? (
+                inventory.data.items.map((warehouseItem) => (
+                  <article
+                    className="rounded-[16px] border border-[#E5E7EB] bg-[#F8FAFC] p-3"
+                    key={warehouseItem.id}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-[13px] font-semibold text-[#172033]">
+                          {warehouseItem.name}
+                        </h3>
+                        <p className="text-[11px] text-[#627188]">
+                          {warehouseItem.location ?? "Lokasi belum dicatat"}
+                        </p>
+                      </div>
+                      <span
+                        className={`rounded-full px-2 py-1 text-[10px] font-semibold ${
+                          warehouseItem.availableQuantity <=
+                          warehouseItem.reorderLevel
+                            ? "bg-[#FEE2E2] text-[#B91C1C]"
+                            : "bg-[#DCFCE7] text-[#166534]"
+                        }`}
+                      >
+                        {warehouseItem.availableQuantity <=
+                        warehouseItem.reorderLevel
+                          ? "Stok rendah"
+                          : "Stok cukup"}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-[12px] font-semibold text-[#172033]">
+                      {formatCount(warehouseItem.availableQuantity)} tersedia
+                      {" • "}
+                      {formatCount(warehouseItem.reservedQuantity)} dipesan
+                      {" • "}
+                      {formatCount(warehouseItem.quantity)} total{" "}
+                      {warehouseItem.unit}
+                    </p>
+                    <p className="mt-1 text-[10px] text-[#627188]">
+                      Batas minimum {formatCount(warehouseItem.reorderLevel)}{" "}
+                      {warehouseItem.unit}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <input
+                        aria-label={`Jumlah perubahan stok ${warehouseItem.name}`}
+                        className="h-9 w-24 rounded-[10px] border border-[#E5E7EB] bg-white px-2 text-[12px]"
+                        max={MAX_WAREHOUSE_STOCK}
+                        min={1}
+                        onChange={(event) =>
+                          setStockQuantities((current) => ({
+                            ...current,
+                            [warehouseItem.id]: event.target.value,
+                          }))
+                        }
+                        type="number"
+                        value={stockQuantities[warehouseItem.id] ?? "1"}
+                      />
+                      <button
+                        className="rounded-[10px] bg-[#DCFCE7] px-3 py-2 text-[11px] font-semibold text-[#166534] disabled:opacity-60"
+                        disabled={stockUpdatingId === warehouseItem.id}
+                        onClick={() =>
+                          void recordWarehouseMovement(
+                            warehouseItem,
+                            "INBOUND",
+                          )
+                        }
+                        type="button"
+                      >
+                        Masuk
+                      </button>
+                      <button
+                        className="rounded-[10px] bg-[#FEE2E2] px-3 py-2 text-[11px] font-semibold text-[#B91C1C] disabled:opacity-60"
+                        disabled={
+                          stockUpdatingId === warehouseItem.id ||
+                          warehouseItem.availableQuantity < 1
+                        }
+                        onClick={() =>
+                          void recordWarehouseMovement(
+                            warehouseItem,
+                            "OUTBOUND",
+                          )
+                        }
+                        type="button"
+                      >
+                        Keluar
+                      </button>
+                    </div>
+                    {warehouseItem.movements.length > 0 && (
+                      <ul className="mt-2 space-y-1 border-t border-[#E5E7EB] pt-2">
+                        {warehouseItem.movements.slice(0, 3).map((movement) => (
+                          <li
+                            className="text-[10px] text-[#627188]"
+                            key={movement.id}
+                          >
+                            {formatRelativeTime(movement.createdAt)} •{" "}
+                            {movement.type === "INBOUND"
+                              ? "Stok masuk"
+                              : movement.type === "OUTBOUND"
+                                ? "Stok keluar"
+                                : movement.type === "RESERVED"
+                                  ? "Direservasi"
+                                  : "Reservasi dilepas"}
+                            {" • "}
+                            {formatCount(movement.quantity)} {warehouseItem.unit}
+                            {movement.note ? ` • ${movement.note}` : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </article>
+                ))
+              ) : (
+                <EmptyState message="Belum ada barang gudang. Tambahkan stok untuk mengelola reservasi penyaluran." />
+              )}
+            </div>
+          </section>
 
           <section>
             <h2 className="text-[15px] font-semibold text-[#172033]">
@@ -3224,6 +3559,7 @@ function AidManagementScreen({
                             setSelectedDistributionNeed((current) =>
                               current === need.id ? undefined : need.id,
                             );
+                            setDistributionWarehouseItemId("");
                             setDistributionQuantity(
                               String(Math.max(1, remainingQuantity)),
                             );
@@ -3308,6 +3644,37 @@ function AidManagementScreen({
                             type="number"
                             value={distributionQuantity}
                           />
+                        </label>
+                        <label className="block text-[12px] font-semibold text-[#172033]">
+                          Sumber stok gudang (opsional)
+                          <select
+                            className="mt-1 h-10 w-full rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-[13px]"
+                            onChange={(event) =>
+                              setDistributionWarehouseItemId(event.target.value)
+                            }
+                            value={distributionWarehouseItemId}
+                          >
+                            <option value="">Tanpa reservasi stok gudang</option>
+                            {(inventory.data?.items ?? [])
+                              .filter(
+                                (warehouseItem) =>
+                                  warehouseItem.unit
+                                    .trim()
+                                    .toLocaleLowerCase("id-ID") ===
+                                  need.unit.trim().toLocaleLowerCase("id-ID"),
+                              )
+                              .map((warehouseItem) => (
+                                <option
+                                  disabled={warehouseItem.availableQuantity < 1}
+                                  key={warehouseItem.id}
+                                  value={warehouseItem.id}
+                                >
+                                  {warehouseItem.name} • tersedia{" "}
+                                  {formatCount(warehouseItem.availableQuantity)}{" "}
+                                  {warehouseItem.unit}
+                                </option>
+                              ))}
+                          </select>
                         </label>
                         <label className="block text-[12px] font-semibold text-[#172033]">
                           Posko penerima (opsional)
@@ -3500,6 +3867,11 @@ function AidManagementScreen({
                           Penerima: {distribution.recipient}
                         </p>
                       )}
+                      {distribution.warehouseItem && (
+                        <p className="mt-1 text-[12px] text-[#627188]">
+                          Stok gudang: {distribution.warehouseItem.name}
+                        </p>
+                      )}
                       <div className="mt-3 flex flex-wrap gap-2">
                         {nextStep && (
                           <button
@@ -3516,7 +3888,8 @@ function AidManagementScreen({
                           </button>
                         )}
                         {(distribution.status === "PREPARING" ||
-                          distribution.status === "DISPATCHED") && (
+                          (distribution.status === "DISPATCHED" &&
+                            !distribution.warehouseItemId)) && (
                           <button
                             className="rounded-[12px] border border-[#E5E7EB] px-3 py-2 text-[11px] font-semibold text-[#DC2626] disabled:opacity-60"
                             disabled={updatingDistributionId === distribution.id}
@@ -3582,7 +3955,6 @@ function AidCoverageScreen({
       ? Math.min(100, Math.round((totals.fulfilled / totals.requested) * 100))
       : null;
   const needItems = needs.data?.needs ?? [];
-  const needMapPoints = getAidNeedMapPoints(needItems);
   const units = Array.from(new Set(needItems.map((need) => need.unit)));
   const totalUnit = units.length === 1 ? units[0] : "unit";
   const statusSummary = [
@@ -3617,79 +3989,33 @@ function AidCoverageScreen({
               kebutuhan. Periksa data bantuan sebelum membuat distribusi baru.
             </p>
           )}
-          <section className="relative h-[240px] overflow-hidden rounded-[20px] border border-[#E5E7EB] bg-[#F8FAFC] shadow-[0px_1px_2px_#0000000d] xl:aspect-[358/240] xl:h-auto">
-            {needMapPoints.length ? (
-              <svg
-                aria-label={`Pratinjau koordinat ${needMapPoints.length} kebutuhan bantuan`}
-                className="h-full w-full"
-                role="img"
-                viewBox="0 0 358 240"
-              >
-                <defs>
-                  <pattern
-                    height="24"
-                    id="aid-needs-grid"
-                    patternUnits="userSpaceOnUse"
-                    width="24"
-                  >
-                    <path
-                      d="M 24 0 L 0 0 0 24"
-                      fill="none"
-                      stroke="#E5E7EB"
-                      strokeWidth="1"
-                    />
-                  </pattern>
-                </defs>
-                <rect fill="url(#aid-needs-grid)" height="240" width="358" />
-                {needMapPoints.map((point) => (
-                  <circle
-                    cx={point.x}
-                    cy={point.y}
-                    fill={
-                      point.status === "FULFILLED"
-                        ? "#16A34A"
-                        : point.status === "REJECTED"
-                          ? "#DC2626"
-                          : point.status === "APPROVED"
-                            ? "#2563EB"
-                            : "#F5B800"
-                    }
-                    key={point.id}
-                    r="7"
-                    stroke="white"
-                    strokeWidth="2"
-                  >
-                    <title>{point.item}</title>
-                  </circle>
-                ))}
-              </svg>
-            ) : (
-              <div className="flex h-full items-center justify-center px-6 text-center text-[12px] text-[#627188]">
-                Data API belum memiliki koordinat kebutuhan untuk ditampilkan.
-              </div>
-            )}
-            <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-[10px] font-semibold text-[#627188] shadow-sm">
-              Pratinjau relatif dari koordinat API, bukan peta berskala
-            </span>
-            <div className="absolute inset-x-[10px] bottom-[10px] grid grid-cols-2 gap-x-1 gap-y-1 rounded-[16px] border border-[#E5E7EB] bg-white/95 p-[9px] shadow-[0px_1px_2px_#0000000d]">
+          <section className="overflow-hidden rounded-[20px] border border-[#E5E7EB] bg-[#F8FAFC] shadow-[0px_1px_2px_#0000000d] xl:col-span-2">
+            <div className="h-[420px]">
+              <DisasterMap
+                activeLayer="aid"
+                aidNeeds={needItems}
+                evacuationPoints={[]}
+                volcanoes={[]}
+                zones={[]}
+              />
+            </div>
+            <div className="flex flex-wrap gap-2 border-t border-[#E5E7EB] bg-white p-3">
               {statusSummary.map((summary) => {
                 const count = needItems.filter(
                   (need) => need.status === summary.status,
                 ).length;
                 if (summary.status === "REJECTED" && count === 0) return null;
                 return (
-                  <div
-                    className="flex items-center gap-1 text-[11px] font-semibold leading-[16px] text-[#172033]"
+                  <span
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#172033]"
                     key={summary.status}
                   >
                     <span
                       aria-hidden="true"
-                      className={`size-[10px] shrink-0 rounded-full ${summary.color}`}
+                      className={`size-[10px] rounded-full ${summary.color}`}
                     />
-                    <span>
-                      {summary.label} ({count})
-                    </span>
-                  </div>
+                    {summary.label} ({count})
+                  </span>
                 );
               })}
             </div>
@@ -4270,11 +4596,9 @@ function EducationManagementScreen({
   const { data, loading, error, reload } = useApiData<{
     articles: EducationArticle[];
   }>("/api/v1/education");
-  const [title, setTitle] = useState("Panduan Isi Tas Siaga");
-  const [category, setCategory] = useState("Kesiapsiagaan");
-  const [content, setContent] = useState(
-    "Siapkan air minum, makanan tahan lama, masker N95, senter, P3K, dan dokumen penting.",
-  );
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState("");
+  const [content, setContent] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();

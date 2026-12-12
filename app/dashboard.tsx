@@ -339,9 +339,9 @@ export default function Dashboard() {
             </div>
             <div>
               <p className="text-sm font-bold tracking-wide text-slate-950">
-                MAGMA
+                KENTONG
               </p>
-              <p className="text-xs text-slate-500">Pemantauan geohazard Indonesia</p>
+              <p className="text-xs text-slate-500">Dashboard data geohazard</p>
             </div>
           </div>
           <button
@@ -359,7 +359,7 @@ export default function Dashboard() {
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
             <p className="text-sm font-semibold text-teal-800">
-              Pusat Vulkanologi dan Mitigasi Bencana Geologi
+              Sumber: MAGMA Indonesia / PVMBG
             </p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
               Ringkasan geohazard
@@ -485,8 +485,9 @@ export default function Dashboard() {
 
         <footer className="mt-8 border-t border-slate-200 pt-5 text-xs leading-5 text-slate-500">
           Data bersumber dari MAGMA Indonesia / PVMBG melalui API resmi. Dashboard
-          menampilkan ringkasan dan data terkini; ketersediaan mengikuti layanan
-          sumber.
+          menampilkan ringkasan dan waktu sinkronisasi; ketersediaan mengikuti
+          layanan sumber. KENTONG bukan kanal peringatan resmi PVMBG/BPBD.
+          Ikuti informasi dan arahan resmi untuk keputusan darurat.
         </footer>
       </div>
     </main>

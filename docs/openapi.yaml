@@ -26,7 +26,7 @@ paths:
     post:
       tags: [Authentication]
       security: []
-      summary: Register citizen or invited agency
+      summary: Register a citizen account
       requestBody:
         required: true
         content:
@@ -38,8 +38,7 @@ paths:
                 name: { type: string, minLength: 2, maxLength: 100 }
                 email: { type: string, format: email }
                 password: { type: string, minLength: 12, maxLength: 72 }
-                role: { type: string, enum: [CITIZEN, AGENCY], default: CITIZEN }
-                agencyInviteCode: { type: string }
+                role: { type: string, enum: [CITIZEN], default: CITIZEN }
                 phone: { type: string }
                 latitude: { type: number, minimum: -90, maximum: 90 }
                 longitude: { type: number, minimum: -180, maximum: 180 }
@@ -47,7 +46,7 @@ paths:
                 districtCode: { type: string }
       responses:
         "201": { description: Account created; sets HttpOnly session cookie }
-        "403": { description: Agency invite code is invalid }
+        "422": { description: Invalid registration input; agency accounts are provisioned by an administrator }
         "409": { description: Email is already registered }
   /auth/login:
     post:
@@ -184,9 +183,61 @@ paths:
         "200": { description: Citizen reports }
     post:
       tags: [Reports]
-      summary: Submit emergency, condition, or aid request report
+      summary: Submit emergency report with optional image attachments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, title, description]
+              properties:
+                type: { type: string, enum: [EMERGENCY, CONDITION, AID_REQUEST] }
+                title: { type: string, minLength: 3, maxLength: 160 }
+                description: { type: string, minLength: 5, maxLength: 10000 }
+                urgency: { type: string, enum: [LOW, MEDIUM, HIGH, CRITICAL] }
+                locationDescription: { type: string, maxLength: 500 }
+                latitude: { type: number, minimum: -90, maximum: 90 }
+                longitude: { type: number, minimum: -180, maximum: 180 }
+                locationConsent: { type: boolean }
+                volcanoCode: { type: string, maxLength: 30 }
+          multipart/form-data:
+            schema:
+              type: object
+              required: [type, title, description]
+              properties:
+                type: { type: string, enum: [EMERGENCY, CONDITION, AID_REQUEST] }
+                title: { type: string, minLength: 3, maxLength: 160 }
+                description: { type: string, minLength: 5, maxLength: 10000 }
+                urgency: { type: string, enum: [LOW, MEDIUM, HIGH, CRITICAL] }
+                locationDescription: { type: string, maxLength: 500 }
+                latitude: { type: number, minimum: -90, maximum: 90 }
+                longitude: { type: number, minimum: -180, maximum: 180 }
+                locationConsent: { type: boolean }
+                volcanoCode: { type: string, maxLength: 30 }
+                attachments:
+                  type: array
+                  maxItems: 3
+                  items:
+                    type: string
+                    format: binary
       responses:
         "201": { description: Report submitted }
+        "413": { description: Upload exceeds 13 MB }
+        "422": { description: Unsupported image type or invalid input }
+  /reports/{id}/attachments/{attachmentId}:
+    get:
+      tags: [Reports]
+      summary: Get a report image for its owner or an agency
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - in: path
+          name: attachmentId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Private JPEG, PNG, or WebP attachment }
+        "404": { description: Attachment unavailable to this user }
   /reports/{id}/aid-need:
     post:
       tags: [Relief]
@@ -242,6 +293,39 @@ paths:
       responses:
         "201": { description: Distribution created }
         "409": { description: Allocation exceeds remaining need }
+  /warehouse/items:
+    get:
+      tags: [Relief]
+      summary: List agency warehouse stock and recent movements
+      responses:
+        "200": { description: Inventory items, reserved quantity, and recent movement history }
+        "403": { description: Agency role required }
+    post:
+      tags: [Relief]
+      summary: Create a warehouse item
+      responses:
+        "201": { description: Warehouse item created }
+        "403": { description: Agency role required }
+  /warehouse/items/{id}:
+    patch:
+      tags: [Relief]
+      summary: Record an inbound or outbound warehouse movement
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, quantity]
+              properties:
+                type: { type: string, enum: [INBOUND, OUTBOUND] }
+                quantity: { type: integer, minimum: 1, maximum: 1000000 }
+                note: { type: string, maxLength: 500 }
+      responses:
+        "200": { description: Warehouse stock movement recorded }
+        "409": { description: Insufficient stock or stock limit exceeded }
   /recovery-projects:
     get:
       tags: [Recovery]

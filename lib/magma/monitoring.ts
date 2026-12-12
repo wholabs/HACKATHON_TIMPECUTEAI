@@ -15,8 +15,6 @@ export type VolcanoMonitoringCard = {
   statusHistory: string | null;
 };
 
-const featuredVolcanoNames = ["Merapi", "Semeru", "Lewotobi Laki-laki"];
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -50,20 +48,7 @@ function shortStatus(status: string | null) {
   return status?.match(/\(([^)]+)\)/)?.[1] ?? status;
 }
 
-function compactLocation(name: string, value: string) {
-  const areas = value.split(",").map((area) => area.trim()).filter(Boolean);
-  if (name === "Merapi" && areas.length > 1) {
-    return areas
-      .slice(1)
-      .join(" & ")
-      .replace("Daerah Istimewa Yogyakarta", "DI Yogyakarta")
-      .replace(" dan ", " & ");
-  }
-  if (name === "Semeru" && areas.length > 2) {
-    const province = areas[areas.length - 1];
-    const districts = areas.slice(0, -1);
-    return `${districts.slice(0, 2).join(" & ")} +${districts.length - 2}, ${province}`;
-  }
+function compactLocation(value: string) {
   return value
     .replace("Daerah Istimewa Yogyakarta", "DI Yogyakarta")
     .replace("Nusa Tenggara Timur", "NTT")
@@ -92,15 +77,8 @@ function summarizeEruption(value: string) {
     .join(" ");
 }
 
-function summarizeVisual(name: string, value: string | null) {
-  if (name !== "Lewotobi Laki-laki" || !value) return value;
-
-  const observation = value.match(
-    /Teramati asap kawah utama berwarna\s+(.+?)\s+dengan intensitas\s+(.+?)\s+tinggi sekitar\s+([\d.-]+)\s+meter/i,
-  );
-  if (!observation) return value;
-
-  return `Asap kawah ${observation[1]} dengan intensitas ${observation[2]}, tinggi sekitar ${observation[3]} m.`;
+function summarizeVisual(value: string | null) {
+  return value;
 }
 
 function reportDates(payload: unknown) {
@@ -155,12 +133,12 @@ export function buildVolcanoMonitoringCards(
     ? text(eruption["deskripsi"]["visual"])
     : null;
 
-  return featuredVolcanoNames.flatMap((name) => {
-    const report = currentRecords.find((item) => volcanoInfo(item)?.["nama"] === name);
-    if (!report) return [];
-
+  return currentRecords.flatMap((report) => {
     const info = volcanoInfo(report);
     if (!info) return [];
+
+    const name = text(info["nama"]);
+    if (!name) return [];
 
     const code = text(info["code"]);
     if (!code) return [];
@@ -172,7 +150,7 @@ export function buildVolcanoMonitoringCards(
       /Terletak di Kab\/Kota\s+(.+?)(?:\s+dengan posisi geografis|$)/i,
     );
     const location = locationMatch?.[1]
-      ? compactLocation(name, locationMatch[1])
+      ? compactLocation(locationMatch[1])
       : null;
     const latestReport = isRecord(report["laporan_terakhir"])
       ? report["laporan_terakhir"]
@@ -196,8 +174,8 @@ export function buildVolcanoMonitoringCards(
     const observation = isLatestEruptionForVolcano
       ? eruptionDescription
         ? summarizeEruption(eruptionDescription)
-        : summarizeVisual(name, rawVisualReport)
-      : summarizeVisual(name, rawVisualReport);
+        : summarizeVisual(rawVisualReport)
+      : summarizeVisual(rawVisualReport);
     const reportDate =
       dates.get(name) ??
       (latestReport ? text(latestReport["tanggal"]) : null);
@@ -238,5 +216,9 @@ export function buildVolcanoMonitoringCards(
       reportTimeZone,
       statusHistory,
     }];
-  });
+  }).sort(
+    (left, right) =>
+      (right.level ?? 0) - (left.level ?? 0) ||
+      left.name.localeCompare(right.name, "id"),
+  );
 }

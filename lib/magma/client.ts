@@ -14,9 +14,38 @@ import {
 const envSchema = z.object({
   appId: z.string().trim().min(1),
   secretKey: z.string().trim().min(1),
-  apiBaseUrl: z.string().url(),
+  apiBaseUrl: z
+    .string()
+    .url()
+    .refine((value) => {
+      const url = new URL(value);
+      return (
+        url.protocol === "https:" &&
+        url.hostname === "vsi.esdm.go.id" &&
+        url.pathname.replace(/\/+$/, "") === "/data" &&
+        !url.username &&
+        !url.password &&
+        !url.search &&
+        !url.hash
+      );
+    }),
   tokenEncryptionKey: z.string().min(1),
 });
+
+export const magmaApiBaseUrlSchema = envSchema.shape.apiBaseUrl;
+
+export function getMagmaApiBaseUrl(
+  value =
+    process.env.MAGMA_API_BASE_URL ?? "https://vsi.esdm.go.id/data",
+) {
+  const parsed = magmaApiBaseUrlSchema.safeParse(value);
+  if (!parsed.success) {
+    throw new Error(
+      "MAGMA_API_BASE_URL harus memakai https://vsi.esdm.go.id/data.",
+    );
+  }
+  return parsed.data.replace(/\/+$/, "");
+}
 
 const loginResponseSchema = z.object({
   token: z.string().min(1),
@@ -91,20 +120,29 @@ async function requestNewToken(
 export async function getMagmaAccessToken() {
   const configuredToken = process.env.MAGMA_ACCESS_TOKEN?.trim();
   if (configuredToken) {
-    const payload = configuredToken.split(".")[1];
-    if (payload) {
-      try {
-        const decoded = JSON.parse(
-          Buffer.from(
-            payload.replace(/-/g, "+").replace(/_/g, "/"),
-            "base64",
-          ).toString("utf8"),
-        ) as { exp?: number };
-        if (!(decoded.exp && decoded.exp * 1000 <= Date.now())) {
+    const configuredExpiry = process.env.MAGMA_ACCESS_TOKEN_EXPIRES_AT?.trim();
+    if (configuredExpiry) {
+      if (getTokenExpiry(configuredExpiry).getTime() > Date.now() + 60_000) {
+        return configuredToken;
+      }
+    } else {
+      const payload = configuredToken.split(".")[1];
+      if (payload) {
+        try {
+          const decoded = JSON.parse(
+            Buffer.from(
+              payload.replace(/-/g, "+").replace(/_/g, "/"),
+              "base64",
+            ).toString("utf8"),
+          ) as { exp?: number };
+          if (!(decoded.exp && decoded.exp * 1000 <= Date.now() + 60_000)) {
+            return configuredToken;
+          }
+        } catch {
+          // The provider token may not be a JWT; use it as configured.
           return configuredToken;
         }
-      } catch {
-        // The provider token may not be a JWT; use it as configured.
+      } else {
         return configuredToken;
       }
     }

@@ -7,6 +7,32 @@ import {
   sessionCookie,
   verifyPassword,
 } from "../lib/auth";
+import { POST as register } from "../app/api/v1/auth/register/route";
+
+test("public registration rejects agency accounts", async () => {
+  const response = await register(
+    new Request("https://kentong.test/api/v1/auth/register", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Host: "kentong.test",
+        Origin: "https://kentong.test",
+      },
+      body: JSON.stringify({
+        name: "Instansi Demo",
+        email: "agency@example.test",
+        password: "a-secure-demo-password",
+        role: "AGENCY",
+      }),
+    }),
+  );
+
+  assert.equal(response.status, 422);
+  const body = (await response.json()) as {
+    issues?: Array<{ path: string[] }>;
+  };
+  assert.ok(body.issues?.some((issue) => issue.path.includes("role")));
+});
 
 test("passwords are hashed and only the correct password verifies", async () => {
   const hash = await hashPassword("correct horse battery staple");

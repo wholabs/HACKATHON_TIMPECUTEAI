@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   CitizenFeatureScreen,
   type CitizenFeatureKey,
@@ -237,6 +237,54 @@ export function HomeScreen({
   const [activeFeature, setActiveFeature] = useState<CitizenFeatureKey>();
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string>();
+  const [selectedDistrictCode, setSelectedDistrictCode] = useState(
+    districtCode ?? "",
+  );
+  const [districtDraft, setDistrictDraft] = useState(districtCode ?? "");
+  const [districtPickerOpen, setDistrictPickerOpen] = useState(false);
+  const [savingDistrict, setSavingDistrict] = useState(false);
+  const [districtPickerError, setDistrictPickerError] = useState<string>();
+
+  async function saveDistrict(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const normalizedDistrictCode = districtDraft.trim();
+    if (!normalizedDistrictCode) {
+      setDistrictPickerError("Masukkan nama wilayah atau kode kecamatan.");
+      return;
+    }
+
+    setSavingDistrict(true);
+    setDistrictPickerError(undefined);
+    try {
+      const response = await fetch("/api/v1/profile/location", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ districtCode: normalizedDistrictCode }),
+      });
+      const body = (await response.json()) as {
+        message?: string;
+        user?: { districtCode?: string | null };
+      };
+      if (!response.ok) {
+        throw new Error(body.message ?? "Wilayah gagal disimpan.");
+      }
+      if (typeof body.user?.districtCode !== "string") {
+        throw new Error("Respons penyimpanan wilayah tidak valid.");
+      }
+
+      setSelectedDistrictCode(body.user.districtCode);
+      setDistrictDraft(body.user.districtCode);
+      setDistrictPickerOpen(false);
+    } catch (requestError) {
+      setDistrictPickerError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Wilayah gagal disimpan.",
+      );
+    } finally {
+      setSavingDistrict(false);
+    }
+  }
 
   async function logout() {
     setLoggingOut(true);
@@ -381,9 +429,7 @@ export function HomeScreen({
 
   const activeAlert = summary?.alerts?.[0];
   const latestConfirmation = summary?.latestConfirmation;
-  const heroVolcano =
-    volcanoMonitoring?.find((volcano) => volcano.name === "Merapi") ??
-    volcanoMonitoring?.[0];
+  const heroVolcano = volcanoMonitoring?.[0];
   const isSafe = latestConfirmation?.status === "SAFE";
   const needsAssistance = latestConfirmation?.status === "NEEDS_ASSISTANCE";
   const safetyLabel = latestConfirmation
@@ -460,7 +506,7 @@ export function HomeScreen({
             </div>
             <div className="kentong-sidebar-image relative h-[72px]">
               <Image
-                alt="Ilustrasi Gunung Merapi"
+                alt="Ilustrasi gunung api"
                 className="object-cover object-[center_57%]"
                 fill
                 sizes="166px"
@@ -503,14 +549,18 @@ export function HomeScreen({
               </span>
             </div>
             <button
-              aria-label={`Pilih wilayah: ${districtCode ?? "Wilayah belum dipilih"}`}
+              aria-label={`Pilih wilayah: ${selectedDistrictCode || "Wilayah belum dipilih"}`}
               className="flex h-[38px] min-w-0 max-w-[152px] items-center gap-1.5 rounded-full border border-[#E8EDF3] bg-[#F8FAFC] px-2.5 text-[11px] font-semibold text-[#203A5B] transition hover:border-[#FFC928] sm:max-w-none sm:px-3 sm:text-[13px]"
-              onClick={() => openFeature("profil")}
+              onClick={() => {
+                setDistrictDraft(selectedDistrictCode);
+                setDistrictPickerError(undefined);
+                setDistrictPickerOpen(true);
+              }}
               type="button"
             >
               <Icon name="location" size={17} className="shrink-0 text-[#D99D00]" />
               <span className="min-w-0 truncate">
-                {districtCode ?? "Pilih wilayah"}
+                {selectedDistrictCode || "Pilih wilayah"}
               </span>
               <Icon name="chevron-down" size={15} className="shrink-0" />
             </button>
@@ -549,6 +599,64 @@ export function HomeScreen({
           </div>
         </header>
 
+        {districtPickerOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#14243B]/45 p-4">
+            <form
+              aria-labelledby="district-picker-title"
+              aria-modal="true"
+              className="w-full max-w-[420px] rounded-[20px] bg-white p-5 shadow-xl"
+              onSubmit={(event) => void saveDistrict(event)}
+              role="dialog"
+            >
+              <h2
+                className="text-[18px] font-bold text-[#172033]"
+                id="district-picker-title"
+              >
+                Pilih wilayah
+              </h2>
+              <p className="mt-1 text-[12px] leading-5 text-[#627188]">
+                Masukkan nama wilayah atau kode kecamatan untuk pemantauan.
+              </p>
+              <label className="mt-4 block">
+                <span className="mb-1.5 block text-[12px] font-semibold text-[#172033]">
+                  Wilayah / kode kecamatan
+                </span>
+                <input
+                  autoFocus
+                  className="h-[46px] w-full rounded-[12px] border border-[#E5E7EB] bg-white px-4 text-[14px] text-[#1F2937] outline-none focus:border-[#F5B800]"
+                  maxLength={30}
+                  onChange={(event) => setDistrictDraft(event.target.value)}
+                  placeholder="Contoh: SLEMAN"
+                  required
+                  value={districtDraft}
+                />
+              </label>
+              {districtPickerError && (
+                <p className="mt-3 text-[12px] text-[#DC2626]" role="alert">
+                  {districtPickerError}
+                </p>
+              )}
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  className="h-10 rounded-[12px] border border-[#E5E7EB] px-4 text-[13px] font-semibold text-[#627188] disabled:opacity-60"
+                  disabled={savingDistrict}
+                  onClick={() => setDistrictPickerOpen(false)}
+                  type="button"
+                >
+                  Batal
+                </button>
+                <button
+                  className="h-10 rounded-[12px] bg-[#F5B800] px-4 text-[13px] font-semibold text-[#172033] disabled:opacity-60"
+                  disabled={savingDistrict}
+                  type="submit"
+                >
+                  {savingDistrict ? "Menyimpan..." : "Simpan"}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
         <div className="kentong-scrollbar relative z-[1] flex-1 overflow-y-auto px-4 pb-5 sm:px-8 lg:px-6 lg:pb-8">
           {loading && (
             <p className="mb-3 rounded-[12px] bg-[#F1F5F9] px-3 py-2 text-[12px] text-[#627188]">
@@ -580,6 +688,12 @@ export function HomeScreen({
                   : " Belum pernah sinkron."}
             </p>
           )}
+          <p className="mb-3 text-[10px] leading-4 text-[#64748B]">
+            Sumber: MAGMA Indonesia/PVMBG. Data diperbarui{" "}
+            {lastSyncedAt ? formatRelativeTime(lastSyncedAt) : "belum tersedia"}.
+            {" "}KENTONG bukan kanal peringatan resmi PVMBG/BPBD; ikuti informasi
+            dan arahan resmi saat keadaan darurat.
+          </p>
 
           <div className="lg:hidden">
           <section className="hidden pt-4 md:block md:pt-5">
@@ -594,7 +708,7 @@ export function HomeScreen({
           <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)]">
             <section className="relative isolate min-h-[356px] overflow-hidden rounded-[24px] bg-[#14243B] text-white shadow-[0_12px_28px_rgba(20,36,59,0.16)] md:hidden">
               <Image
-                alt="Ilustrasi pemandangan Gunung Merapi"
+                alt="Ilustrasi gunung api"
                 className="object-cover object-[58%_center]"
                 fill
                 sizes="calc(100vw - 32px)"
@@ -607,12 +721,12 @@ export function HomeScreen({
                   {activeAlert ? "PERINGATAN DINI" : "PEMANTAUAN MAGMA"}
                 </span>
                 <span className="rounded-full bg-black/25 px-2.5 py-1.5 text-[10px] font-semibold text-white/90 backdrop-blur-sm">
-                  PVMBG
+                  SUMBER PVMBG
                 </span>
               </div>
               <div className="absolute inset-x-0 bottom-0 p-5 pt-20">
                 <p className="text-[13px] font-medium text-white/80">
-                  Status Gunung {heroVolcano?.name ?? "Merapi"}
+                  Status Gunung {heroVolcano?.name ?? "belum tersedia"}
                 </p>
                 <h2 className="mt-1 text-[32px] font-bold leading-[1.1] tracking-[-0.8px] text-[#FFDA66]">
                   {heroVolcano
@@ -653,7 +767,7 @@ export function HomeScreen({
                   {activeAlert ? "PERINGATAN DINI" : "PEMANTAUAN MAGMA"}
                 </div>
                 <p className="mt-4 text-[14px] font-medium text-white/80">
-                  PVMBG · Gunung {heroVolcano?.name ?? "Merapi"}
+                  PVMBG · Gunung {heroVolcano?.name ?? "belum tersedia"}
                 </p>
                 <h2 className="mt-1 text-[30px] font-bold tracking-[-0.7px] text-[#FFDA66]">
                   {heroVolcano
@@ -676,7 +790,7 @@ export function HomeScreen({
               </div>
               <div className="relative min-h-[230px]">
                 <Image
-                  alt="Ilustrasi pemandangan Gunung Merapi"
+                  alt="Ilustrasi gunung api"
                   className="object-cover"
                   fill
                   sizes="(min-width:1024px) 480px, 40vw"
@@ -813,17 +927,7 @@ export function HomeScreen({
                   type="button"
                 >
                   <span className="relative flex size-[62px] shrink-0 items-center justify-center overflow-hidden rounded-[15px] bg-[#EAF1FF] text-[#3979D9]">
-                    {report.name === "Merapi" ? (
-                      <Image
-                        alt="Ilustrasi Gunung Merapi"
-                        className="object-cover"
-                        fill
-                        sizes="62px"
-                        src="/kentong/merapi.png"
-                      />
-                    ) : (
-                      <Icon name="warning" size={24} />
-                    )}
+                    <Icon name="warning" size={24} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="inline-flex rounded-full bg-[#EAF1FF] px-2 py-0.5 text-[9px] font-bold text-[#315EA8]">
@@ -936,7 +1040,7 @@ export function HomeScreen({
             <section className="grid gap-4 pt-2 lg:grid-cols-[minmax(0,2.1fr)_minmax(285px,0.8fr)]">
               <article className="relative isolate min-h-[252px] overflow-hidden rounded-[17px] bg-[#14243B] text-white shadow-[0_12px_30px_rgba(20,36,59,0.13)]">
                 <Image
-                  alt="Ilustrasi pemandangan Gunung Merapi"
+                  alt="Ilustrasi gunung api"
                   className="object-cover object-[center_52%]"
                   fill
                   loading="eager"
@@ -957,7 +1061,7 @@ export function HomeScreen({
                     <Icon name="chevron-down" size={12} />
                   </span>
                   <p className="mt-4 text-[13px] font-medium text-white/85">
-                    Status Gunung {heroVolcano?.name ?? "Merapi"}
+                    Status Gunung {heroVolcano?.name ?? "belum tersedia"}
                   </p>
                   <h1 className="mt-0.5 text-[27px] font-bold leading-tight tracking-[-0.8px] text-[#FFC928] xl:text-[31px]">
                     {heroVolcano
@@ -1198,17 +1302,7 @@ export function HomeScreen({
                       type="button"
                     >
                       <span className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-[11px] bg-[#EAF1FF] text-[#3979D9]">
-                        {report.name === "Merapi" ? (
-                          <Image
-                            alt="Ilustrasi Gunung Merapi"
-                            className="object-cover"
-                            fill
-                            sizes="44px"
-                            src="/kentong/merapi.png"
-                          />
-                        ) : (
-                          <Icon name="warning" size={20} />
-                        )}
+                        <Icon name="warning" size={20} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="inline-flex rounded-full bg-[#EAF1FF] px-2 py-0.5 text-[8px] font-bold text-[#315EA8]">
