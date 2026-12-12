@@ -509,6 +509,7 @@ model AidDistribution {
 
   @@index([needId, status])
   @@index([status, createdAt])
+  @@index([warehouseItemId])
 }
 
 model RecoveryProject {
@@ -543,10 +544,19 @@ model EducationArticle {
   publishedAt DateTime?
   createdById String
   createdBy   User      @relation(fields: [createdById], references: [id])
+  image       EducationArticleImage?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
   @@index([published, category, publishedAt])
+}
+
+model EducationArticleImage {
+  articleId   String          @id
+  article     EducationArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  contentType String          @db.VarChar(32)
+  data        Bytes
+  createdAt   DateTime        @default(now())
 }
 
 model WarehouseItem {

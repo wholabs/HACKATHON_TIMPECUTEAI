@@ -26,6 +26,7 @@ import {
   validateWarehouseReservation,
 } from "@/lib/warehouse";
 import {
+  MAX_REPORT_ATTACHMENT_BYTES,
   MAX_REPORT_ATTACHMENT_COUNT,
   MAX_REPORT_UPLOAD_BYTES,
   validateReportImage,
@@ -375,6 +376,116 @@ const educationSchema = z
     published: z.boolean().default(false),
   })
   .strict();
+
+const MAX_EDUCATION_IMAGE_REQUEST_BYTES = MAX_REPORT_ATTACHMENT_BYTES + 64 * 1024;
+
+async function parseEducationMultipart<T extends z.ZodType>(
+  request: Request,
+  schema: T,
+): Promise<
+  | {
+      data: z.output<T>;
+      image?: { contentType: string; data: Uint8Array<ArrayBuffer> };
+    }
+  | { response: Response }
+> {
+  const contentLength = Number(request.headers.get("content-length"));
+  if (
+    Number.isFinite(contentLength) &&
+    contentLength > MAX_EDUCATION_IMAGE_REQUEST_BYTES
+  ) {
+    return {
+      response: Response.json(
+        { message: "Ukuran gambar edukasi maksimal 4 MB." },
+        { status: 413 },
+      ),
+    };
+  }
+
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return {
+      response: Response.json(
+        { message: "Form artikel edukasi tidak valid." },
+        { status: 400 },
+      ),
+    };
+  }
+
+  const stringValue = (key: string) => {
+    const value = formData.get(key);
+    return typeof value === "string" && value !== "" ? value : undefined;
+  };
+  const published = stringValue("published");
+  const input = {
+    title: stringValue("title"),
+    category: stringValue("category"),
+    content: stringValue("content"),
+    ...(stringValue("sourceUrl")
+      ? { sourceUrl: stringValue("sourceUrl") }
+      : {}),
+    ...(published !== undefined
+      ? {
+          published:
+            published === "true"
+              ? true
+              : published === "false"
+                ? false
+                : published,
+        }
+      : {}),
+  };
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      response: Response.json(
+        {
+          message: "Validasi gagal.",
+          issues: parsed.error.issues.map(({ code, path, message }) => ({
+            code,
+            path,
+            message,
+          })),
+        },
+        { status: 422 },
+      ),
+    };
+  }
+
+  const imageEntry = formData.get("image");
+  if (typeof imageEntry === "string") {
+    return {
+      response: Response.json(
+        { message: "Field gambar harus berupa berkas." },
+        { status: 422 },
+      ),
+    };
+  }
+  if (!imageEntry) return { data: parsed.data };
+  if (imageEntry.size > MAX_REPORT_ATTACHMENT_BYTES) {
+    return {
+      response: Response.json(
+        { message: "Ukuran gambar edukasi maksimal 4 MB." },
+        { status: 413 },
+      ),
+    };
+  }
+
+  const bytes = new Uint8Array(await imageEntry.arrayBuffer());
+  const validationError = validateReportImage(imageEntry.type, bytes);
+  if (validationError) {
+    return {
+      response: Response.json({ message: validationError }, { status: 422 }),
+    };
+  }
+
+  return {
+    data: parsed.data,
+    image: { contentType: imageEntry.type, data: bytes },
+  };
+}
 
 const pushSubscriptionSchema = z
   .object({
@@ -992,10 +1103,18 @@ async function handleGet(request: Request, path: string[]): Promise<Response> {
         publishedAt: true,
         createdAt: true,
         updatedAt: true,
+        image: { select: { articleId: true } },
       },
       orderBy: { publishedAt: "desc" },
     });
-    return Response.json({ articles });
+    return Response.json({
+      articles: articles.map(({ image, ...article }) => ({
+        ...article,
+        imageUrl: image
+          ? `/api/v1/education/${encodeURIComponent(article.id)}/image`
+          : null,
+      })),
+    });
   }
   if (route === "notifications") {
     const auth = await authenticate(request);
@@ -1117,6 +1236,24 @@ async function handleGet(request: Request, path: string[]): Promise<Response> {
   }
 
   const [resource, id, action] = path;
+  if (resource === "education" && id && action === "image") {
+    const article = await prisma().educationArticle.findFirst({
+      where: { id, published: true },
+      select: {
+        image: { select: { contentType: true, data: true } },
+      },
+    });
+    if (!article?.image) return notFound();
+
+    return new Response(new Uint8Array(article.image.data), {
+      headers: {
+        "Cache-Control": "public, max-age=0, must-revalidate",
+        "Content-Length": String(article.image.data.byteLength),
+        "Content-Type": article.image.contentType,
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
   if (resource === "hazard-zones" && id) {
     const zone = await prisma().hazardZone.findUnique({ where: { id } });
     if (!zone) return notFound();
@@ -1741,17 +1878,28 @@ async function handlePost(request: Request, path: string[]): Promise<Response> {
   if (route === "education") {
     const auth = await authenticate(request, UserRole.AGENCY);
     if ("response" in auth) return auth.response;
-    const parsed = await parseJson(request, educationSchema);
+    const parsed = await parseEducationMultipart(request, educationSchema);
     if ("response" in parsed) return parsed.response;
     const article = await prisma().educationArticle.create({
       data: {
         ...parsed.data,
         createdById: auth.user.id,
         publishedAt: parsed.data.published ? new Date() : null,
+        ...(parsed.image ? { image: { create: parsed.image } } : {}),
       },
     });
     await audit(auth.user.id, "CREATE", "EducationArticle", article.id);
-    return Response.json({ article }, { status: 201 });
+    return Response.json(
+      {
+        article: {
+          ...article,
+          imageUrl: parsed.image
+            ? `/api/v1/education/${encodeURIComponent(article.id)}/image`
+            : null,
+        },
+      },
+      { status: 201 },
+    );
   }
   if (route === "push-subscriptions") {
     const auth = await authenticate(request);
@@ -2071,22 +2219,50 @@ async function handlePatch(request: Request, path: string[]): Promise<Response> 
   if (resource === "education" && id) {
     const auth = await authenticate(request, UserRole.AGENCY);
     if ("response" in auth) return auth.response;
-    const parsed = await parseJson(request, educationSchema.partial().strict());
+    const parsed = await parseEducationMultipart(
+      request,
+      educationSchema.partial().strict(),
+    );
     if ("response" in parsed) return parsed.response;
-    if (Object.keys(parsed.data).length === 0) {
+    if (Object.keys(parsed.data).length === 0 && !parsed.image) {
       return Response.json({ message: "Tidak ada field untuk diperbarui." }, { status: 422 });
     }
-    const article = await prisma().educationArticle.updateMany({
-      where: { id },
-      data: {
+    const updated = await prisma().$transaction(async (transaction) => {
+      const current = await transaction.educationArticle.findUnique({
+        where: { id },
+        select: { id: true },
+      });
+      if (!current) return false;
+
+      const updateData = {
         ...parsed.data,
         ...(parsed.data.published === true ? { publishedAt: new Date() } : {}),
         ...(parsed.data.published === false ? { publishedAt: null } : {}),
-      },
+      };
+      if (Object.keys(updateData).length > 0) {
+        await transaction.educationArticle.update({
+          where: { id },
+          data: updateData,
+        });
+      }
+      if (parsed.image) {
+        await transaction.educationArticleImage.upsert({
+          where: { articleId: id },
+          create: { articleId: id, ...parsed.image },
+          update: parsed.image,
+        });
+      }
+      return true;
     });
-    if (article.count !== 1) return notFound();
+    if (!updated) return notFound();
     await audit(auth.user.id, "UPDATE", "EducationArticle", id);
-    return Response.json({ id, ...parsed.data });
+    return Response.json({
+      id,
+      ...parsed.data,
+      ...(parsed.image
+        ? { imageUrl: `/api/v1/education/${encodeURIComponent(id)}/image` }
+        : {}),
+    });
   }
   if (resource === "notifications" && id) {
     const auth = await authenticate(request);

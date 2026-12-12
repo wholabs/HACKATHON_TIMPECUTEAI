@@ -127,6 +127,7 @@ type EducationArticle = {
   title: string;
   category: string;
   content: string;
+  imageUrl?: string | null;
   publishedAt?: string | null;
 };
 
@@ -1831,15 +1832,18 @@ function EducationScreen({ onBack }: { onBack: () => void }) {
             <article className="overflow-hidden rounded-[20px] border border-[#E5E7EB] bg-white">
               <div className="relative h-[176px]">
                 <Image
-                  alt="Ilustrasi distribusi bantuan"
+                  alt={featured.imageUrl ? `Gambar: ${featured.title}` : "Ilustrasi distribusi bantuan"}
                   className="object-cover"
                   fill
                   sizes="358px"
-                  src="/kentong/bantuan-logistik.png"
+                  src={featured.imageUrl ?? "/kentong/bantuan-logistik.png"}
+                  unoptimized
                 />
-                <span className="absolute bottom-3 right-3 rounded-full bg-[#14243B]/70 px-2.5 py-1 text-[9px] font-semibold tracking-[0.08em] text-white">
-                  ILUSTRASI
-                </span>
+                {!featured.imageUrl && (
+                  <span className="absolute bottom-3 right-3 rounded-full bg-[#14243B]/70 px-2.5 py-1 text-[9px] font-semibold tracking-[0.08em] text-white">
+                    ILUSTRASI
+                  </span>
+                )}
               </div>
               <div className="p-4">
                 <div className="flex items-center justify-between">
@@ -1870,18 +1874,30 @@ function EducationScreen({ onBack }: { onBack: () => void }) {
               <div className="mt-3 space-y-3">
                 {filtered.slice(1).map((article) => (
                   <article
-                    className="rounded-[20px] border border-[#E5E7EB] bg-white p-4"
+                    className="flex gap-3 rounded-[20px] border border-[#E5E7EB] bg-white p-4"
                     key={article.id}
                   >
-                    <p className="text-[11px] font-semibold text-[#627188]">
-                      {article.category}
-                    </p>
-                    <h3 className="mt-1 text-[15px] font-semibold text-[#172033]">
-                      {article.title}
-                    </h3>
-                    <p className="mt-1 text-[12px] leading-5 text-[#627188]">
-                      {article.content}
-                    </p>
+                    {article.imageUrl && (
+                      <Image
+                        alt=""
+                        className="size-16 shrink-0 rounded-[12px] object-cover"
+                        height={64}
+                        src={article.imageUrl}
+                        unoptimized
+                        width={64}
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold text-[#627188]">
+                        {article.category}
+                      </p>
+                      <h3 className="mt-1 text-[15px] font-semibold text-[#172033]">
+                        {article.title}
+                      </h3>
+                      <p className="mt-1 text-[12px] leading-5 text-[#627188]">
+                        {article.content}
+                      </p>
+                    </div>
                   </article>
                 ))}
               </div>

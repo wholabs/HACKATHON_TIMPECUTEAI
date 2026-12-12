@@ -152,6 +152,7 @@ type EducationArticle = {
   category: string;
   content: string;
   sourceUrl?: string | null;
+  imageUrl?: string | null;
   publishedAt?: string | null;
 };
 
@@ -4600,11 +4601,24 @@ function EducationManagementScreen({
   const [category, setCategory] = useState("");
   const [content, setContent] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
   const [showForm, setShowForm] = useState(false);
   const [editingArticle, setEditingArticle] =
     useState<EducationArticle | null>(null);
+
+  useEffect(() => {
+    if (!imageFile) {
+      setImagePreviewUrl(undefined);
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(imageFile);
+    setImagePreviewUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [imageFile]);
 
   function startNewArticle() {
     setEditingArticle(null);
@@ -4612,6 +4626,7 @@ function EducationManagementScreen({
     setCategory("");
     setContent("");
     setSourceUrl("");
+    setImageFile(null);
     setMessage(undefined);
     setShowForm(true);
   }
@@ -4622,6 +4637,7 @@ function EducationManagementScreen({
     setCategory(article.category);
     setContent(article.content);
     setSourceUrl(article.sourceUrl ?? "");
+    setImageFile(null);
     setMessage(undefined);
     setShowForm(true);
   }
@@ -4631,20 +4647,21 @@ function EducationManagementScreen({
     setSubmitting(true);
     setMessage(undefined);
     try {
+      const formData = new FormData();
+      formData.set("title", title);
+      formData.set("category", category);
+      formData.set("content", content);
+      formData.set("published", "true");
+      if (sourceUrl.trim()) formData.set("sourceUrl", sourceUrl.trim());
+      if (imageFile) formData.set("image", imageFile);
+
       await fetchJson(
         editingArticle
           ? `/api/v1/education/${encodeURIComponent(editingArticle.id)}`
           : "/api/v1/education",
         {
-        method: editingArticle ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title,
-          category,
-          content,
-          ...(sourceUrl.trim() ? { sourceUrl: sourceUrl.trim() } : {}),
-          published: true,
-        }),
+          method: editingArticle ? "PATCH" : "POST",
+          body: formData,
         },
       );
       setMessage(
@@ -4747,6 +4764,30 @@ function EducationManagementScreen({
                 />
               </label>
               <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
+                Gambar artikel (opsional)
+                <input
+                  accept="image/jpeg,image/png,image/webp"
+                  className="mt-2 block w-full rounded-[12px] border border-dashed border-[#E5E7EB] bg-[#F8FAFC] p-3 text-[12px]"
+                  onChange={(event) =>
+                    setImageFile(event.target.files?.[0] ?? null)
+                  }
+                  type="file"
+                />
+                <span className="mt-1 block font-normal text-[#627188]">
+                  JPEG, PNG, atau WebP; maksimal 4 MB.
+                </span>
+              </label>
+              {(imagePreviewUrl || editingArticle?.imageUrl) && (
+                <Image
+                  alt=""
+                  className="mt-3 h-36 w-full rounded-[12px] object-cover"
+                  height={288}
+                  src={imagePreviewUrl ?? editingArticle?.imageUrl ?? ""}
+                  unoptimized
+                  width={576}
+                />
+              )}
+              <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
                 Sumber HTTPS (opsional)
                 <input
                   className="mt-2 h-[44px] w-full rounded-[12px] border border-[#E5E7EB] px-3 text-[14px]"
@@ -4794,7 +4835,18 @@ function EducationManagementScreen({
                     key={article.id}
                   >
                     <div className="flex size-16 shrink-0 items-center justify-center rounded-[16px] bg-[#DBEAFE] text-[#2563EB]">
-                      <Icon name="book" size={28} />
+                      {article.imageUrl ? (
+                        <Image
+                          alt=""
+                          className="size-16 rounded-[16px] object-cover"
+                          height={64}
+                          src={article.imageUrl}
+                          unoptimized
+                          width={64}
+                        />
+                      ) : (
+                        <Icon name="book" size={28} />
+                      )}
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col justify-between">
                       <div className="flex items-center justify-between gap-2">
