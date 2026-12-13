@@ -17,6 +17,7 @@ import {
   volcanoNameFromRecord,
 } from "@/lib/magma/volcano";
 import { getPrisma } from "@/lib/prisma";
+import { MAX_EDUCATION_ARTICLE_IMAGES } from "@/lib/education";
 import { getFirebaseWebConfig } from "@/lib/notifications";
 import { profileLocationSchema } from "@/lib/profile-location";
 import { reserveMagmaRequest } from "@/lib/magma/rate-limit";
@@ -377,7 +378,7 @@ const educationSchema = z
   })
   .strict();
 
-const MAX_EDUCATION_IMAGE_REQUEST_BYTES = MAX_REPORT_ATTACHMENT_BYTES + 64 * 1024;
+const MAX_EDUCATION_IMAGE_REQUEST_BYTES = MAX_REPORT_UPLOAD_BYTES + 64 * 1024;
 
 async function parseEducationMultipart<T extends z.ZodType>(
   request: Request,
@@ -385,7 +386,11 @@ async function parseEducationMultipart<T extends z.ZodType>(
 ): Promise<
   | {
       data: z.output<T>;
-      image?: { contentType: string; data: Uint8Array<ArrayBuffer> };
+      images?: Array<{
+        contentType: string;
+        data: Uint8Array<ArrayBuffer>;
+        position: number;
+      }>;
     }
   | { response: Response }
 > {
@@ -396,7 +401,7 @@ async function parseEducationMultipart<T extends z.ZodType>(
   ) {
     return {
       response: Response.json(
-        { message: "Ukuran gambar edukasi maksimal 4 MB." },
+        { message: "Ukuran total gambar edukasi melebihi batas." },
         { status: 413 },
       ),
     };
@@ -454,37 +459,75 @@ async function parseEducationMultipart<T extends z.ZodType>(
     };
   }
 
-  const imageEntry = formData.get("image");
-  if (typeof imageEntry === "string") {
+  const imageFiles: File[] = [];
+  for (const entry of [
+    ...formData.getAll("images"),
+    ...formData.getAll("image"),
+  ]) {
+    if (typeof entry === "string") {
+      return {
+        response: Response.json(
+          { message: "Field gambar harus berupa berkas." },
+          { status: 422 },
+        ),
+      };
+    }
+    imageFiles.push(entry);
+  }
+  if (imageFiles.length === 0) return { data: parsed.data };
+  if (imageFiles.length > MAX_EDUCATION_ARTICLE_IMAGES) {
     return {
       response: Response.json(
-        { message: "Field gambar harus berupa berkas." },
+        {
+          message: `Maksimal ${MAX_EDUCATION_ARTICLE_IMAGES} gambar per artikel.`,
+        },
         { status: 422 },
       ),
     };
   }
-  if (!imageEntry) return { data: parsed.data };
-  if (imageEntry.size > MAX_REPORT_ATTACHMENT_BYTES) {
+  const totalImageBytes = imageFiles.reduce(
+    (total, file) => total + file.size,
+    0,
+  );
+  if (totalImageBytes > MAX_REPORT_UPLOAD_BYTES) {
     return {
       response: Response.json(
-        { message: "Ukuran gambar edukasi maksimal 4 MB." },
+        { message: "Total ukuran gambar edukasi terlalu besar." },
         { status: 413 },
       ),
     };
   }
 
-  const bytes = new Uint8Array(await imageEntry.arrayBuffer());
-  const validationError = validateReportImage(imageEntry.type, bytes);
-  if (validationError) {
-    return {
-      response: Response.json({ message: validationError }, { status: 422 }),
-    };
+  const images: Array<{
+    contentType: string;
+    data: Uint8Array<ArrayBuffer>;
+    position: number;
+  }> = [];
+  for (const [position, imageFile] of imageFiles.entries()) {
+    if (imageFile.size > MAX_REPORT_ATTACHMENT_BYTES) {
+      return {
+        response: Response.json(
+          { message: "Ukuran setiap gambar edukasi maksimal 4 MB." },
+          { status: 413 },
+        ),
+      };
+    }
+
+    const bytes = new Uint8Array(await imageFile.arrayBuffer());
+    const validationError = validateReportImage(imageFile.type, bytes);
+    if (validationError) {
+      return {
+        response: Response.json({ message: validationError }, { status: 422 }),
+      };
+    }
+    images.push({ contentType: imageFile.type, data: bytes, position });
   }
 
-  return {
-    data: parsed.data,
-    image: { contentType: imageEntry.type, data: bytes },
-  };
+  return { data: parsed.data, images };
+}
+
+function educationImageUrl(articleId: string, imageId: string) {
+  return `/api/v1/education/${encodeURIComponent(articleId)}/image/${encodeURIComponent(imageId)}`;
 }
 
 const pushSubscriptionSchema = z
@@ -720,6 +763,62 @@ async function getMagmaChanges(request: Request) {
   return Response.json({ versions });
 }
 
+async function getMagmaGeohazardLayers() {
+  try {
+    const baseUrl = getMagmaApiBaseUrl();
+    await reserveMagmaRequest();
+    const response = await fetch(
+      `${baseUrl}/api/public/geohazard/map-layer/layers`,
+      {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    if (!response.ok) {
+      const headers = new Headers();
+      const retryAfter = response.headers.get("Retry-After");
+      if (retryAfter) headers.set("Retry-After", retryAfter);
+      return Response.json(
+        { message: `MAGMA publik membalas HTTP ${response.status}.` },
+        { status: response.status === 429 ? 429 : 502, headers },
+      );
+    }
+
+    const parsed = z
+      .object({
+        success: z.literal(true),
+        data: z.object({
+          workspaces: z.array(z.string()),
+          layers: z.array(z.unknown()),
+        }),
+      })
+      .safeParse(await response.json());
+    if (!parsed.success) {
+      return Response.json(
+        { message: "Respons katalog layer geohazard MAGMA tidak sesuai format." },
+        { status: 502 },
+      );
+    }
+
+    return Response.json({
+      source: "MAGMA_ESDM_PUBLIC_GEOHAZARD_WMS",
+      fetchedAt: new Date().toISOString(),
+      ...parsed.data.data,
+    });
+  } catch (error) {
+    return Response.json(
+      {
+        message:
+          error instanceof Error
+            ? `Katalog geohazard MAGMA tidak dapat diakses: ${error.message}`
+            : "Katalog geohazard MAGMA tidak dapat diakses.",
+      },
+      { status: 503 },
+    );
+  }
+}
+
 async function getVolcanoMonitoring() {
   const database = prisma();
   const volcanoVarEndpoint = "/api/v2/volcano/var";
@@ -899,6 +998,7 @@ async function handleGet(request: Request, path: string[]): Promise<Response> {
 
   if (route === "magma/resources") return getMagmaResources(request);
   if (route === "magma/changes") return getMagmaChanges(request);
+  if (route === "magma/geohazard/layers") return getMagmaGeohazardLayers();
   if (route === "volcanoes/monitoring") return getVolcanoMonitoring();
   if (route === "volcanoes") {
     const volcanoes = await prisma().volcano.findMany({ orderBy: { name: "asc" } });
@@ -1103,15 +1203,22 @@ async function handleGet(request: Request, path: string[]): Promise<Response> {
         publishedAt: true,
         createdAt: true,
         updatedAt: true,
-        image: { select: { articleId: true } },
+        images: {
+          select: { id: true },
+          orderBy: { position: "asc" },
+        },
       },
       orderBy: { publishedAt: "desc" },
     });
     return Response.json({
-      articles: articles.map(({ image, ...article }) => ({
+      articles: articles.map(({ images, ...article }) => ({
         ...article,
-        imageUrl: image
-          ? `/api/v1/education/${encodeURIComponent(article.id)}/image`
+        images: images.map((image) => ({
+          ...image,
+          imageUrl: educationImageUrl(article.id, image.id),
+        })),
+        imageUrl: images[0]
+          ? educationImageUrl(article.id, images[0].id)
           : null,
       })),
     });
@@ -1237,19 +1344,26 @@ async function handleGet(request: Request, path: string[]): Promise<Response> {
 
   const [resource, id, action] = path;
   if (resource === "education" && id && action === "image") {
+    const imageId = path[3];
     const article = await prisma().educationArticle.findFirst({
       where: { id, published: true },
       select: {
-        image: { select: { contentType: true, data: true } },
+        images: {
+          where: imageId ? { id: imageId } : undefined,
+          orderBy: { position: "asc" },
+          take: 1,
+          select: { contentType: true, data: true },
+        },
       },
     });
-    if (!article?.image) return notFound();
+    const image = article?.images[0];
+    if (!image) return notFound();
 
-    return new Response(new Uint8Array(article.image.data), {
+    return new Response(new Uint8Array(image.data), {
       headers: {
         "Cache-Control": "public, max-age=0, must-revalidate",
-        "Content-Length": String(article.image.data.byteLength),
-        "Content-Type": article.image.contentType,
+        "Content-Length": String(image.data.byteLength),
+        "Content-Type": image.contentType,
         "X-Content-Type-Options": "nosniff",
       },
     });
@@ -1885,7 +1999,22 @@ async function handlePost(request: Request, path: string[]): Promise<Response> {
         ...parsed.data,
         createdById: auth.user.id,
         publishedAt: parsed.data.published ? new Date() : null,
-        ...(parsed.image ? { image: { create: parsed.image } } : {}),
+        ...(parsed.images
+          ? {
+              images: {
+                create: parsed.images.map(({ position, ...image }) => ({
+                  ...image,
+                  position,
+                })),
+              },
+            }
+          : {}),
+      },
+      include: {
+        images: {
+          select: { id: true, position: true },
+          orderBy: { position: "asc" },
+        },
       },
     });
     await audit(auth.user.id, "CREATE", "EducationArticle", article.id);
@@ -1893,8 +2022,12 @@ async function handlePost(request: Request, path: string[]): Promise<Response> {
       {
         article: {
           ...article,
-          imageUrl: parsed.image
-            ? `/api/v1/education/${encodeURIComponent(article.id)}/image`
+          images: article.images.map((image) => ({
+            ...image,
+            imageUrl: educationImageUrl(article.id, image.id),
+          })),
+          imageUrl: article.images[0]
+            ? educationImageUrl(article.id, article.images[0].id)
             : null,
         },
       },
@@ -2224,7 +2357,7 @@ async function handlePatch(request: Request, path: string[]): Promise<Response> 
       educationSchema.partial().strict(),
     );
     if ("response" in parsed) return parsed.response;
-    if (Object.keys(parsed.data).length === 0 && !parsed.image) {
+    if (Object.keys(parsed.data).length === 0 && !parsed.images) {
       return Response.json({ message: "Tidak ada field untuk diperbarui." }, { status: 422 });
     }
     const updated = await prisma().$transaction(async (transaction) => {
@@ -2232,36 +2365,49 @@ async function handlePatch(request: Request, path: string[]): Promise<Response> 
         where: { id },
         select: { id: true },
       });
-      if (!current) return false;
+      if (!current) return null;
 
       const updateData = {
         ...parsed.data,
         ...(parsed.data.published === true ? { publishedAt: new Date() } : {}),
         ...(parsed.data.published === false ? { publishedAt: null } : {}),
       };
-      if (Object.keys(updateData).length > 0) {
+      if (Object.keys(updateData).length > 0 || parsed.images) {
         await transaction.educationArticle.update({
           where: { id },
-          data: updateData,
+          data: {
+            ...updateData,
+            ...(parsed.images
+              ? {
+                  images: {
+                    deleteMany: {},
+                    create: parsed.images.map(({ position, ...image }) => ({
+                      ...image,
+                      position,
+                    })),
+                  },
+                }
+              : {}),
+          },
         });
       }
-      if (parsed.image) {
-        await transaction.educationArticleImage.upsert({
-          where: { articleId: id },
-          create: { articleId: id, ...parsed.image },
-          update: parsed.image,
-        });
-      }
-      return true;
+      const images = await transaction.educationArticleImage.findMany({
+        where: { articleId: id },
+        select: { id: true, position: true },
+        orderBy: { position: "asc" },
+      });
+      return images;
     });
-    if (!updated) return notFound();
+    if (updated === null) return notFound();
     await audit(auth.user.id, "UPDATE", "EducationArticle", id);
     return Response.json({
       id,
       ...parsed.data,
-      ...(parsed.image
-        ? { imageUrl: `/api/v1/education/${encodeURIComponent(id)}/image` }
-        : {}),
+      images: updated.map((image) => ({
+        ...image,
+        imageUrl: educationImageUrl(id, image.id),
+      })),
+      imageUrl: updated[0] ? educationImageUrl(id, updated[0].id) : null,
     });
   }
   if (resource === "notifications" && id) {

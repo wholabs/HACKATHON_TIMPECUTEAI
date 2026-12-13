@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AgencyApp } from "./components/kentong/agency-feature-screen";
 import { AuthScreen } from "./components/kentong/auth-screen";
 import { HomeScreen } from "./components/kentong/home-screen";
 import { SplashScreen } from "./components/kentong/splash-screen";
+import { StartupLoadingScreen } from "./components/kentong/startup-loading-screen";
 
 type Screen = "splash" | "auth" | "home";
 
@@ -16,16 +17,30 @@ type AuthUser = {
   districtCode?: string | null;
 };
 
+const STARTUP_LOADING_DURATION_MS = 7_000;
+
 export default function KentongApp() {
   const [screen, setScreen] = useState<Screen>("splash");
   const [user, setUser] = useState<AuthUser>();
   const [authInitialMode, setAuthInitialMode] = useState<
     "login" | "register"
   >("login");
-  const [restoringSession, setRestoringSession] = useState(true);
+  const [sessionRestored, setSessionRestored] = useState(false);
+  const [minimumLoadingElapsed, setMinimumLoadingElapsed] = useState(false);
+  const [startupAnimationComplete, setStartupAnimationComplete] =
+    useState(false);
+  const restoringSession =
+    !sessionRestored || !minimumLoadingElapsed || !startupAnimationComplete;
+  const handleStartupAnimationComplete = useCallback(() => {
+    setStartupAnimationComplete(true);
+  }, []);
 
   useEffect(() => {
     let active = true;
+
+    const minimumDurationTimer = window.setTimeout(() => {
+      if (active) setMinimumLoadingElapsed(true);
+    }, STARTUP_LOADING_DURATION_MS);
 
     fetch("/api/v1/auth/me")
       .then(async (response) => {
@@ -41,19 +56,20 @@ export default function KentongApp() {
         }
       })
       .finally(() => {
-        if (active) setRestoringSession(false);
+        if (active) setSessionRestored(true);
       });
 
     return () => {
       active = false;
+      window.clearTimeout(minimumDurationTimer);
     };
   }, []);
 
   if (restoringSession) {
     return (
-      <main className="kentong-phone flex items-center justify-center bg-white">
-        <p className="text-sm font-semibold text-[#627188]">Memuat KENTONG...</p>
-      </main>
+      <StartupLoadingScreen
+        onAnimationComplete={handleStartupAnimationComplete}
+      />
     );
   }
 

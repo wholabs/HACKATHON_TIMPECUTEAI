@@ -60,6 +60,7 @@ dan tidak mengubah akun yang sudah ada. Password minimum registrasi adalah
 |---|---|---|---|
 | GET | `/magma/resources` | publik | Daftar snapshot dan waktu fetch |
 | GET | `/magma/resources?endpoint=...` | publik | Snapshot untuk endpoint MAGMA tersinkron yang dikenal |
+| GET | `/magma/geohazard/layers` | publik | Katalog layer WMS geohazard dari API publik MAGMA, diambil langsung tanpa cache |
 | GET | `/magma/changes?endpoint=...&limit=25` | publik | Histori versi, maksimum 100 |
 | GET | `/volcanoes` | publik | Daftar gunung hasil materialisasi sinkronisasi MAGMA |
 | GET | `/volcanoes/monitoring` | publik | Kartu monitoring gunung api dari snapshot VAR, status, dan laporan terbaru MAGMA |
@@ -92,6 +93,12 @@ Draft belum terlihat warga. Alert hanya bisa diaktifkan jika gunung dan hash
 sumber ada pada snapshot MAGMA segar (maksimum satu jam), rekomendasi dikutip
 langsung dari payload, dan zona resmi aktif terverifikasi tersedia. Tidak ada
 radius buatan; penerima dihitung dengan cakupan geometri PostGIS.
+
+Halaman zona instansi mengambil katalog layer geohazard WMS MAGMA langsung.
+Jika katalog MAGMA kosong, InaRISK BNPB `INDEKS_BAHAYA_GUNUNGAPI` ditampilkan
+hanya sebagai referensi sementara. Layer ini adalah indeks bahaya nasional,
+bukan batas KRB per gunung dan bukan data real-time; jangan gunakan sebagai
+pengganti rekomendasi PVMBG/MAGMA atau acuan evakuasi.
 
 ## Evakuasi, keselamatan, dan laporan warga
 
@@ -138,8 +145,14 @@ antivirus, jadi foto tetap harus diperiksa oleh petugas sebelum dipercaya.
 | POST | `/recovery-projects` | instansi | Buat program |
 | PATCH | `/recovery-projects/:id` | instansi | Perbarui status, progres dan jadwal |
 | GET | `/education` | publik | Materi yang telah dipublikasikan |
-| POST | `/education` | instansi | Buat materi |
-| PATCH | `/education/:id` | instansi | Perbarui atau publikasikan materi |
+| POST | `/education` | instansi | Buat materi dengan hingga tiga gambar |
+| PATCH | `/education/:id` | instansi | Perbarui materi; gambar baru menggantikan galeri sebelumnya |
+
+Gambar diunggah sebagai field multipart `images` (maksimal tiga gambar JPEG,
+PNG, atau WebP; 4 MB per gambar). Respons artikel menyertakan daftar `images`
+dengan URL gambar masing-masing. URL lama `/education/:id/image` tetap
+menampilkan gambar pertama; URL `/education/:id/image/:imageId` menampilkan
+gambar tertentu.
 
 Alokasi distribusi dapat menyertakan `warehouseItemId`. Barang harus memiliki
 satuan yang sama dengan kebutuhan dan stok tersedia yang cukup; jumlahnya

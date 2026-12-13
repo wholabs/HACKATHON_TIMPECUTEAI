@@ -544,7 +544,7 @@ model EducationArticle {
   publishedAt DateTime?
   createdById String
   createdBy   User      @relation(fields: [createdById], references: [id])
-  image       EducationArticleImage?
+  images      EducationArticleImage[]
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -552,11 +552,15 @@ model EducationArticle {
 }
 
 model EducationArticleImage {
-  articleId   String          @id
+  id          String          @id @default(uuid())
+  articleId   String
   article     EducationArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  position    Int             @default(0)
   contentType String          @db.VarChar(32)
   data        Bytes
   createdAt   DateTime        @default(now())
+
+  @@index([articleId, position])
 }
 
 model WarehouseItem {

@@ -8,11 +8,13 @@ import {
   useEffect,
   useState,
   useContext,
+  useRef,
   type FormEvent,
   type ReactNode,
 } from "react";
 import { Icon, type IconName } from "./icons";
 import { MobileShell } from "./mobile-shell";
+import { EducationImageCarousel } from "./education-image-carousel";
 import {
   MobileBottomNav,
   type MobileNavKey,
@@ -127,6 +129,7 @@ type EducationArticle = {
   title: string;
   category: string;
   content: string;
+  images?: Array<{ id: string; imageUrl: string }>;
   imageUrl?: string | null;
   publishedAt?: string | null;
 };
@@ -1788,22 +1791,34 @@ function EducationScreen({ onBack }: { onBack: () => void }) {
   const { data, loading, error, reload } = useApiData<{
     articles: EducationArticle[];
   }>("/api/v1/education");
-  const [category, setCategory] = useState("Kesiapsiagaan");
-  const categories = [
-    "Kesiapsiagaan",
-    "Sebelum Erupsi",
-    "Saat Erupsi",
-    "Setelah Erupsi",
-    "Evakuasi",
-    "Pemulihan",
-  ];
+  const [category, setCategory] = useState("Semua");
+  const [selectedArticleId, setSelectedArticleId] = useState<string | null>(
+    null,
+  );
+  const featuredRef = useRef<HTMLElement>(null);
   const articles = data?.articles ?? [];
+  const categories = Array.from(
+    new Set([
+      "Semua",
+      "Kesiapsiagaan",
+      "Sebelum Erupsi",
+      "Saat Erupsi",
+      "Setelah Erupsi",
+      "Evakuasi",
+      "Pemulihan",
+      ...articles.map((article) => article.category),
+    ]),
+  );
   const filtered = articles.filter(
     (article) =>
-      category === "Kesiapsiagaan" ||
+      category === "Semua" ||
       article.category.toLowerCase().includes(category.toLowerCase()),
   );
-  const featured = filtered[0];
+  const featured =
+    filtered.find((article) => article.id === selectedArticleId) ?? filtered[0];
+  const otherArticles = filtered.filter(
+    (article) => article.id !== featured?.id,
+  );
 
   return (
     <FeaturePageShell title="Edukasi Bencana" onBack={onBack} onRefresh={reload}>
@@ -1820,7 +1835,10 @@ function EducationScreen({ onBack }: { onBack: () => void }) {
                     : "border border-[#E5E7EB] bg-white text-[#172033]"
                 }`}
                 key={item}
-                onClick={() => setCategory(item)}
+                onClick={() => {
+                  setCategory(item);
+                  setSelectedArticleId(null);
+                }}
                 type="button"
               >
                 {item}
@@ -1829,22 +1847,40 @@ function EducationScreen({ onBack }: { onBack: () => void }) {
           </div>
 
           {featured ? (
-            <article className="overflow-hidden rounded-[20px] border border-[#E5E7EB] bg-white">
-              <div className="relative h-[176px]">
-                <Image
-                  alt={featured.imageUrl ? `Gambar: ${featured.title}` : "Ilustrasi distribusi bantuan"}
-                  className="object-cover"
-                  fill
-                  sizes="358px"
-                  src={featured.imageUrl ?? "/kentong/bantuan-logistik.png"}
-                  unoptimized
+            <article
+              className="scroll-mt-24 overflow-hidden rounded-[20px] border border-[#E5E7EB] bg-white"
+              ref={featuredRef}
+            >
+              {featured.images?.length ? (
+                <EducationImageCarousel
+                  alt={`Gambar: ${featured.title}`}
+                  className="min-h-[176px] max-h-[70vh] w-full bg-[#F8FAFC]"
+                  fit="contain"
+                  images={featured.images.map((image) => ({
+                    id: image.id,
+                    src: image.imageUrl,
+                  }))}
+                  key={featured.id}
+                  naturalAspectRatio
+                  sizes="100vw"
                 />
-                {!featured.imageUrl && (
-                  <span className="absolute bottom-3 right-3 rounded-full bg-[#14243B]/70 px-2.5 py-1 text-[9px] font-semibold tracking-[0.08em] text-white">
-                    ILUSTRASI
-                  </span>
-                )}
-              </div>
+              ) : (
+                <div className="relative h-[176px]">
+                  <Image
+                    alt={featured.imageUrl ? `Gambar: ${featured.title}` : "Ilustrasi distribusi bantuan"}
+                    className="object-cover"
+                    fill
+                    sizes="358px"
+                    src={featured.imageUrl ?? "/kentong/bantuan-logistik.png"}
+                    unoptimized
+                  />
+                  {!featured.imageUrl && (
+                    <span className="absolute bottom-3 right-3 rounded-full bg-[#14243B]/70 px-2.5 py-1 text-[9px] font-semibold tracking-[0.08em] text-white">
+                      ILUSTRASI
+                    </span>
+                  )}
+                </div>
+              )}
               <div className="p-4">
                 <div className="flex items-center justify-between">
                   <span className="rounded-full bg-[#FFF3C4] px-3 py-1 text-[11px] font-semibold text-[#172033]">
@@ -1866,23 +1902,32 @@ function EducationScreen({ onBack }: { onBack: () => void }) {
             <EmptyState message="Belum ada artikel pada kategori ini." />
           )}
 
-          {filtered.length > 1 && (
+          {otherArticles.length > 0 && (
             <section>
               <h2 className="text-[17px] font-bold text-[#172033]">
                 Artikel & Panduan Lainnya
               </h2>
               <div className="mt-3 space-y-3">
-                {filtered.slice(1).map((article) => (
-                  <article
-                    className="flex gap-3 rounded-[20px] border border-[#E5E7EB] bg-white p-4"
+                {otherArticles.map((article) => (
+                  <button
+                    aria-label={`Tampilkan poster dan artikel: ${article.title}`}
+                    className="flex w-full gap-3 rounded-[20px] border border-[#E5E7EB] bg-white p-4 text-left transition-colors hover:border-[#F5B800] hover:bg-[#FFFCF1]"
                     key={article.id}
+                    onClick={() => {
+                      setSelectedArticleId(article.id);
+                      featuredRef.current?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "start",
+                      });
+                    }}
+                    type="button"
                   >
-                    {article.imageUrl && (
+                    {(article.images?.[0]?.imageUrl ?? article.imageUrl) && (
                       <Image
                         alt=""
                         className="size-16 shrink-0 rounded-[12px] object-cover"
                         height={64}
-                        src={article.imageUrl}
+                        src={article.images?.[0]?.imageUrl ?? article.imageUrl ?? ""}
                         unoptimized
                         width={64}
                       />
@@ -1897,8 +1942,11 @@ function EducationScreen({ onBack }: { onBack: () => void }) {
                       <p className="mt-1 text-[12px] leading-5 text-[#627188]">
                         {article.content}
                       </p>
+                      <span className="mt-2 inline-block text-[11px] font-semibold text-[#172033] underline decoration-[#F5B800] underline-offset-2">
+                        Lihat poster
+                      </span>
                     </div>
-                  </article>
+                  </button>
                 ))}
               </div>
             </section>

@@ -1,0 +1,1 @@
+export const MAX_EDUCATION_ARTICLE_IMAGES = 3;

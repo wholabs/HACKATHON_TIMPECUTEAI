@@ -2,10 +2,19 @@
 
 import Image from "next/image";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { AgencyBottomNav, type AgencyNavKey } from "./agency-bottom-nav";
 import { Icon, type IconName } from "./icons";
 import { MobileShell } from "./mobile-shell";
+import { EducationImageCarousel } from "./education-image-carousel";
+import { MAX_EDUCATION_ARTICLE_IMAGES } from "@/lib/education";
 import { KentongMark } from "./brand";
 import { MAX_WAREHOUSE_STOCK } from "@/lib/warehouse";
 
@@ -64,6 +73,20 @@ type HazardZone = {
   sourceIssuedAt: string | null;
   sourceExpiresAt: string | null;
   geometryGeoJson: GeoJsonGeometry;
+};
+
+type MagmaGeohazardLayers = {
+  source: string;
+  fetchedAt: string;
+  workspaces: string[];
+  layers: unknown[];
+};
+
+type InaRiskVolcano = {
+  code: string;
+  name: string;
+  latitude: number | null;
+  longitude: number | null;
 };
 
 type EvacuationPoint = {
@@ -152,6 +175,7 @@ type EducationArticle = {
   category: string;
   content: string;
   sourceUrl?: string | null;
+  images?: Array<{ id: string; imageUrl: string }>;
   imageUrl?: string | null;
   publishedAt?: string | null;
 };
@@ -435,6 +459,130 @@ function EmptyState({ message }: { message: string }) {
     <section className="rounded-[20px] border border-[#E5E7EB] bg-white p-5 text-[13px] leading-6 text-[#627188]">
       {message}
     </section>
+  );
+}
+
+function magmaLayerLabel(layer: unknown, index: number) {
+  if (typeof layer === "string" && layer.trim()) return layer;
+  if (typeof layer === "object" && layer !== null && !Array.isArray(layer)) {
+    const record = layer as Record<string, unknown>;
+    for (const key of ["name", "title", "layer", "layerName", "qualifiedName"]) {
+      const value = record[key];
+      if (typeof value === "string" && value.trim()) return value;
+    }
+  }
+  return `Layer ${index + 1}`;
+}
+
+function InaRiskMapPreview({ volcano }: { volcano: InaRiskVolcano }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [mapError, setMapError] = useState<string>();
+
+  useEffect(() => {
+    let cancelled = false;
+    let map: import("leaflet").Map | undefined;
+    const latitude = volcano.latitude;
+    const longitude = volcano.longitude;
+
+    if (
+      latitude === null ||
+      longitude === null ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      !containerRef.current
+    ) {
+      return;
+    }
+
+    const bounds: [[number, number], [number, number]] = [
+      [latitude - 0.42, longitude - 0.72],
+      [latitude + 0.42, longitude + 0.72],
+    ];
+    const imageParams = new URLSearchParams({
+      bbox: `${bounds[0][1]},${bounds[0][0]},${bounds[1][1]},${bounds[1][0]}`,
+      bboxSR: "4326",
+      imageSR: "4326",
+      size: "720,420",
+      format: "png32",
+      transparent: "true",
+      f: "image",
+    });
+    const imageUrl =
+      "https://gis.bnpb.go.id/server/rest/services/inarisk/INDEKS_BAHAYA_GUNUNGAPI/ImageServer/exportImage?" +
+      imageParams.toString();
+
+    void import("leaflet")
+      .then((leaflet) => {
+        if (cancelled || !containerRef.current) return;
+
+        map = leaflet.map(containerRef.current, {
+          center: [latitude, longitude],
+          zoom: 9,
+          minZoom: 5,
+          maxZoom: 14,
+        });
+        leaflet
+          .tileLayer(
+            process.env.NEXT_PUBLIC_MAP_TILE_URL?.trim() ||
+              "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            {
+              maxZoom: 19,
+              attribution:
+                '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+            },
+          )
+          .addTo(map);
+        map.attributionControl.addAttribution(
+          '<a href="https://gis.bnpb.go.id/server/rest/services/inarisk/INDEKS_BAHAYA_GUNUNGAPI/ImageServer" target="_blank" rel="noreferrer">InaRISK BNPB — Indeks Bahaya Gunung Api</a>',
+        );
+        leaflet
+          .imageOverlay(imageUrl, bounds, { opacity: 0.62, interactive: false })
+          .on("error", () => {
+            if (!cancelled) {
+              setMapError("Layer InaRISK BNPB gagal dimuat.");
+            }
+          })
+          .addTo(map);
+        leaflet
+          .circleMarker([latitude, longitude], {
+            radius: 5,
+            color: "#ffffff",
+            weight: 2,
+            fillColor: "#172033",
+            fillOpacity: 1,
+          })
+          .addTo(map);
+        map.fitBounds(bounds);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setMapError("Peta referensi InaRISK gagal dimuat.");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      map?.remove();
+    };
+  }, [volcano.latitude, volcano.longitude]);
+
+  return (
+    <div className="relative h-[320px] overflow-hidden rounded-[16px] border border-[#E5E7EB] bg-[#F8FAFC]">
+      <div
+        aria-label={`Peta referensi InaRISK BNPB untuk sekitar ${volcano.name}`}
+        className="h-full w-full"
+        ref={containerRef}
+        role="application"
+      />
+      {mapError && (
+        <p
+          className="absolute inset-x-3 top-3 rounded-[12px] bg-white/95 px-3 py-2 text-[12px] text-[#DC2626] shadow"
+          role="alert"
+        >
+          {mapError}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -1379,6 +1527,180 @@ function ZoneManagementScreen({
   onBack: () => void;
   onNavigate: (key: AgencyNavKey) => void;
 }) {
+  const [showInternalZones, setShowInternalZones] = useState(false);
+  const [selectedVolcanoCode, setSelectedVolcanoCode] = useState<string>();
+  const magmaLayers = useApiData<MagmaGeohazardLayers>(
+    "/api/v1/magma/geohazard/layers",
+  );
+  const volcanoes = useApiData<{ volcanoes: InaRiskVolcano[] }>(
+    "/api/v1/volcanoes",
+  );
+  const volcanoList = volcanoes.data?.volcanoes ?? [];
+  const activeVolcano =
+    volcanoList.find((volcano) => volcano.code === selectedVolcanoCode) ??
+    volcanoList[0];
+
+  if (showInternalZones) {
+    return (
+      <InternalZoneManagementScreen
+        onBack={() => setShowInternalZones(false)}
+        onNavigate={onNavigate}
+      />
+    );
+  }
+
+  const fetchedAt = magmaLayers.data?.fetchedAt
+    ? new Date(magmaLayers.data.fetchedAt)
+    : undefined;
+  const fetchedAtLabel =
+    fetchedAt && !Number.isNaN(fetchedAt.getTime())
+      ? new Intl.DateTimeFormat("id-ID", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        }).format(fetchedAt)
+      : undefined;
+
+  return (
+    <AgencyPageShell
+      title="Zona Bahaya MAGMA"
+      onBack={onBack}
+      headerAction={
+        <button
+          className="rounded-[12px] bg-white px-[10px] py-1 text-[11px] font-semibold tracking-[0.2px] text-[#172033]"
+          onClick={() => setShowInternalZones(true)}
+          type="button"
+        >
+          Zona internal
+        </button>
+      }
+      active="peringatan"
+      onNavigate={onNavigate}
+    >
+      <div className="space-y-3">
+        <section className="rounded-[16px] border border-[#E5E7EB] bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[13px] font-semibold text-[#172033]">
+                Data langsung dari MAGMA ESDM
+              </p>
+              <p className="mt-1 text-[11px] text-[#627188]">
+                Katalog geohazard WMS • pemeriksaan terbaru:{" "}
+                {fetchedAtLabel ?? "belum tersedia"}
+              </p>
+            </div>
+            <button
+              className="rounded-[12px] border border-[#E5E7EB] px-3 py-2 text-[12px] font-semibold text-[#172033] disabled:opacity-60"
+              disabled={magmaLayers.loading}
+              onClick={magmaLayers.reload}
+              type="button"
+            >
+              {magmaLayers.loading ? "Memuat..." : "Perbarui"}
+            </button>
+          </div>
+        </section>
+        {magmaLayers.loading && <LoadingState />}
+        {magmaLayers.error && <ErrorState message={magmaLayers.error} />}
+        {!magmaLayers.loading && !magmaLayers.error && magmaLayers.data && (
+          magmaLayers.data.layers.length === 0 ? (
+            <EmptyState message="API MAGMA saat ini mengembalikan 0 layer geohazard. Belum ada layer KRB resmi yang dapat ditampilkan. Tidak ada data demo atau geometri pengganti yang digunakan." />
+          ) : (
+            <section className="rounded-[20px] border border-[#E5E7EB] bg-white p-4">
+              <h2 className="text-[14px] font-semibold text-[#172033]">
+                Layer geohazard tersedia dari MAGMA
+              </h2>
+              <ul className="mt-3 space-y-2">
+                {magmaLayers.data.layers.map((layer, index) => (
+                  <li
+                    className="rounded-[12px] border border-[#E5E7EB] px-3 py-2 text-[12px] text-[#172033]"
+                    key={`${magmaLayerLabel(layer, index)}-${index}`}
+                  >
+                    {magmaLayerLabel(layer, index)}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-[11px] leading-4 text-[#627188]">
+                Workspace MAGMA:{" "}
+                {magmaLayers.data.workspaces.length
+                  ? magmaLayers.data.workspaces.join(", ")
+                  : "tidak tersedia"}
+              </p>
+            </section>
+          )
+        )}
+        {volcanoes.loading && <LoadingState />}
+        {volcanoes.error && <ErrorState message={volcanoes.error} />}
+        {!volcanoes.loading && !volcanoes.error && (
+          <section className="space-y-3 rounded-[20px] border border-[#E5E7EB] bg-white p-4 xl:col-span-2">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-[14px] font-semibold text-[#172033]">
+                  Referensi sementara InaRISK BNPB
+                </h2>
+                <p className="mt-1 text-[11px] leading-4 text-[#627188]">
+                  Indeks bahaya letusan gunung api nasional. Bukan batas KRB dan
+                  bukan data real-time; tanggal pembaruan tidak dicantumkan
+                  layanan.
+                </p>
+              </div>
+              {activeVolcano && (
+                <label className="text-[11px] font-semibold text-[#172033]">
+                  Gunung
+                  <select
+                    className="mt-1 block h-10 min-w-48 rounded-[12px] border border-[#E5E7EB] bg-white px-3 text-[13px]"
+                    onChange={(event) =>
+                      setSelectedVolcanoCode(event.target.value)
+                    }
+                    value={activeVolcano.code}
+                  >
+                    {volcanoList.map((volcano) => (
+                      <option key={volcano.code} value={volcano.code}>
+                        {volcano.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            {activeVolcano ? (
+              activeVolcano.latitude !== null &&
+              activeVolcano.longitude !== null ? (
+                <InaRiskMapPreview
+                  key={activeVolcano.code}
+                  volcano={activeVolcano}
+                />
+              ) : (
+                <EmptyState message={`Koordinat ${activeVolcano.name} belum tersedia dari daftar gunung MAGMA, jadi referensi peta tidak dapat dipusatkan.`} />
+              )
+            ) : (
+              <EmptyState message="Daftar gunung MAGMA belum memiliki data untuk memusatkan layer InaRISK. Coba perbarui sinkronisasi MAGMA." />
+            )}
+            <p className="text-[11px] leading-4 text-[#627188]">
+              Layer ini menampilkan indeks bahaya InaRISK BNPB sebagai konteks
+              saja—bukan pengganti rekomendasi PVMBG/MAGMA atau acuan evakuasi.
+              Legenda layanan: rendah 0,1 sampai tinggi 1,0.{" "}
+              <a
+                className="font-semibold text-[#2563EB] underline"
+                href="https://gis.bnpb.go.id/server/rest/services/inarisk/INDEKS_BAHAYA_GUNUNGAPI/ImageServer"
+                rel="noreferrer"
+                target="_blank"
+              >
+                Buka sumber InaRISK
+              </a>
+            </p>
+          </section>
+        )}
+      </div>
+    </AgencyPageShell>
+  );
+}
+
+function InternalZoneManagementScreen({
+  onBack,
+  onNavigate,
+}: {
+  onBack: () => void;
+  onNavigate: (key: AgencyNavKey) => void;
+}) {
   const { data, loading, error, reload } = useApiData<{ zones: HazardZone[] }>(
     "/api/v1/hazard-zones",
   );
@@ -1555,20 +1877,33 @@ function ZoneManagementScreen({
 
   return (
     <AgencyPageShell
-      title="Manajemen Zona Bahaya"
+      title="Zona Internal"
       onBack={onBack}
       headerAction={
-        <button
-          className="rounded-[12px] bg-[#F5B800] px-[10px] py-1 text-[11px] font-semibold tracking-[0.2px] text-[#172033]"
-          onClick={() => setShowCreateForm((open) => !open)}
-          type="button"
-        >
-          {showCreateForm ? "Tutup" : "+ Zona"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            className="rounded-[12px] bg-white px-[10px] py-1 text-[11px] font-semibold tracking-[0.2px] text-[#172033]"
+            onClick={onBack}
+            type="button"
+          >
+            Data MAGMA
+          </button>
+          <button
+            className="rounded-[12px] bg-[#F5B800] px-[10px] py-1 text-[11px] font-semibold tracking-[0.2px] text-[#172033]"
+            onClick={() => setShowCreateForm((open) => !open)}
+            type="button"
+          >
+            {showCreateForm ? "Tutup" : "+ Zona"}
+          </button>
+        </div>
       }
       active="peringatan"
       onNavigate={onNavigate}
     >
+      <p className="mb-3 rounded-[14px] border border-[#F5B800] bg-[#FFF9E8] p-3 text-[12px] leading-5 text-[#92400E]">
+        Data di halaman ini disimpan di database internal dan bukan feed real-time
+        MAGMA. Gunakan tampilan Data MAGMA untuk sumber resmi langsung.
+      </p>
       {loading && <LoadingState />}
       {error && <ErrorState message={error} />}
       {!loading && !error && (
@@ -4601,24 +4936,42 @@ function EducationManagementScreen({
   const [category, setCategory] = useState("");
   const [content, setContent] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string>();
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [imagePreviewUrls, setImagePreviewUrls] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string>();
   const [showForm, setShowForm] = useState(false);
   const [editingArticle, setEditingArticle] =
     useState<EducationArticle | null>(null);
 
-  useEffect(() => {
-    if (!imageFile) {
-      setImagePreviewUrl(undefined);
-      return;
-    }
+  useEffect(
+    () => () => imagePreviewUrls.forEach((previewUrl) => URL.revokeObjectURL(previewUrl)),
+    [imagePreviewUrls],
+  );
 
-    const previewUrl = URL.createObjectURL(imageFile);
-    setImagePreviewUrl(previewUrl);
-    return () => URL.revokeObjectURL(previewUrl);
-  }, [imageFile]);
+  function updateImageFiles(files: File[]) {
+    setImageFiles(files);
+    setImagePreviewUrls(files.map((file) => URL.createObjectURL(file)));
+  }
+
+  function addImageFiles(files: File[]) {
+    if (files.length === 0) return;
+    const remaining = MAX_EDUCATION_ARTICLE_IMAGES - imageFiles.length;
+    const nextFiles = files.slice(0, remaining);
+    if (nextFiles.length > 0) {
+      updateImageFiles([...imageFiles, ...nextFiles]);
+    }
+    setMessage(
+      files.length > remaining
+        ? `Maksimal ${MAX_EDUCATION_ARTICLE_IMAGES} gambar.`
+        : undefined,
+    );
+  }
+
+  function removeImageFile(indexToRemove: number) {
+    updateImageFiles(imageFiles.filter((_, index) => index !== indexToRemove));
+    setMessage(undefined);
+  }
 
   function startNewArticle() {
     setEditingArticle(null);
@@ -4626,7 +4979,7 @@ function EducationManagementScreen({
     setCategory("");
     setContent("");
     setSourceUrl("");
-    setImageFile(null);
+    updateImageFiles([]);
     setMessage(undefined);
     setShowForm(true);
   }
@@ -4637,7 +4990,7 @@ function EducationManagementScreen({
     setCategory(article.category);
     setContent(article.content);
     setSourceUrl(article.sourceUrl ?? "");
-    setImageFile(null);
+    updateImageFiles([]);
     setMessage(undefined);
     setShowForm(true);
   }
@@ -4653,7 +5006,7 @@ function EducationManagementScreen({
       formData.set("content", content);
       formData.set("published", "true");
       if (sourceUrl.trim()) formData.set("sourceUrl", sourceUrl.trim());
-      if (imageFile) formData.set("image", imageFile);
+      imageFiles.forEach((imageFile) => formData.append("images", imageFile));
 
       await fetchJson(
         editingArticle
@@ -4671,6 +5024,7 @@ function EducationManagementScreen({
       );
       setShowForm(false);
       setEditingArticle(null);
+      updateImageFiles([]);
       reload();
     } catch (requestError) {
       setMessage(
@@ -4682,6 +5036,18 @@ function EducationManagementScreen({
       setSubmitting(false);
     }
   }
+
+  const editorImages =
+    imagePreviewUrls.length > 0
+      ? imagePreviewUrls.map((src) => ({ id: src, src }))
+      : editingArticle?.images?.length
+        ? editingArticle.images.map((image) => ({
+            id: image.id,
+            src: image.imageUrl,
+          }))
+        : editingArticle?.imageUrl
+          ? [{ id: editingArticle.id, src: editingArticle.imageUrl }]
+          : [];
 
   return (
     <AgencyPageShell
@@ -4768,23 +5134,52 @@ function EducationManagementScreen({
                 <input
                   accept="image/jpeg,image/png,image/webp"
                   className="mt-2 block w-full rounded-[12px] border border-dashed border-[#E5E7EB] bg-[#F8FAFC] p-3 text-[12px]"
-                  onChange={(event) =>
-                    setImageFile(event.target.files?.[0] ?? null)
-                  }
+                  onChange={(event) => {
+                    addImageFiles(Array.from(event.target.files ?? []));
+                    event.target.value = "";
+                  }}
+                  disabled={imageFiles.length >= MAX_EDUCATION_ARTICLE_IMAGES}
+                  multiple
                   type="file"
                 />
                 <span className="mt-1 block font-normal text-[#627188]">
-                  JPEG, PNG, atau WebP; maksimal 4 MB.
+                  Tambahkan hingga {MAX_EDUCATION_ARTICLE_IMAGES} gambar JPEG,
+                  PNG, atau WebP (maks. 4 MB per gambar). Bisa pilih satu per
+                  satu atau beberapa sekaligus.
+                  {editingArticle && " Gambar baru akan menggantikan galeri lama."}
                 </span>
               </label>
-              {(imagePreviewUrl || editingArticle?.imageUrl) && (
-                <Image
-                  alt=""
-                  className="mt-3 h-36 w-full rounded-[12px] object-cover"
-                  height={288}
-                  src={imagePreviewUrl ?? editingArticle?.imageUrl ?? ""}
-                  unoptimized
-                  width={576}
+              {imageFiles.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {imageFiles.map((imageFile, index) => (
+                    <li
+                      className="flex items-center justify-between gap-2 rounded-[10px] bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#627188]"
+                      key={`${imageFile.name}-${imageFile.lastModified}-${index}`}
+                    >
+                      <span className="min-w-0 truncate">
+                        {index + 1}/{MAX_EDUCATION_ARTICLE_IMAGES} · {imageFile.name}
+                      </span>
+                      <button
+                        aria-label={`Hapus gambar ${imageFile.name}`}
+                        className="shrink-0 font-semibold text-[#DC2626] underline"
+                        onClick={() => removeImageFile(index)}
+                        type="button"
+                      >
+                        Hapus
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {editorImages.length > 0 && (
+                <EducationImageCarousel
+                  alt={`Gambar artikel ${title}`}
+                  className="mt-3 min-h-[176px] max-h-[70vh] w-full rounded-[12px] bg-[#F8FAFC]"
+                  fit="contain"
+                  images={editorImages}
+                  key={editorImages.map((image) => image.id).join("|")}
+                  naturalAspectRatio
+                  sizes="100vw"
                 />
               )}
               <label className="mt-3 block text-[12px] font-semibold text-[#172033]">
@@ -4804,6 +5199,7 @@ function EducationManagementScreen({
                   onClick={() => {
                     setShowForm(false);
                     setEditingArticle(null);
+                    updateImageFiles([]);
                   }}
                   type="button"
                 >
@@ -4835,12 +5231,12 @@ function EducationManagementScreen({
                     key={article.id}
                   >
                     <div className="flex size-16 shrink-0 items-center justify-center rounded-[16px] bg-[#DBEAFE] text-[#2563EB]">
-                      {article.imageUrl ? (
+                      {article.images?.[0]?.imageUrl || article.imageUrl ? (
                         <Image
                           alt=""
                           className="size-16 rounded-[16px] object-cover"
                           height={64}
-                          src={article.imageUrl}
+                          src={article.images?.[0]?.imageUrl ?? article.imageUrl ?? ""}
                           unoptimized
                           width={64}
                         />
